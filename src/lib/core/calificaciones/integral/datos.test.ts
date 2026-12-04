@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cortesDelNombre, fraseDescuentos, separarEn, separarNombre } from './datos';
+import { cortesDelNombre, desgloseEgreso, fraseDescuentos, separarEn, separarNombre } from './datos';
 
 describe('frase de los días descontados', () => {
 	const fecha = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -42,5 +42,43 @@ describe('nombre del funcionario: viene del sistema, solo se elige dónde se par
 		expect(separarEn('ANA PEREZ', 2)).toBeNull();
 		expect(separarEn('ANA PEREZ', 1.5)).toBeNull();
 		expect(cortesDelNombre('ANA')).toEqual([]);
+	});
+});
+
+describe('desglose del egreso: tutelas reconocidas por su categoría', () => {
+	// Cifras de un juzgado promiscuo de familia (2025) tras volver a cargar su consolidado:
+	// las filas de tutelas quedan como oral hasta que se regenera una calificación.
+	const fila = (clase: 'oral' | 'tutelas' | 'escrito', categoria: string, egresoEfectivo: number, conciliaciones = 0) => ({
+		clase,
+		categoria,
+		egresoEfectivo,
+		conciliaciones,
+	});
+	const recienCargadas = [
+		fila('oral', 'Primera y Única Instancia Familia - Oral', 116, 23),
+		fila('oral', 'Segunda Instancia  Familia - Oral', 81),
+		fila('oral', 'Procesos iniciados después de un proceso decidido por el despacho', 3),
+		fila('oral', 'Primera Instancia Conocimiento - Ley 1098', 3),
+		fila('oral', 'Movimiento de Tutelas', 112),
+		fila('oral', 'MOVIMIENTO DE IMPUGNACIONES', 20),
+		fila('oral', 'Incidentes de Desacato', 19),
+		fila('oral', 'Consultas Incidentes de Desacato', 2),
+	];
+
+	it('separa las tutelas aunque la fila siga marcada como oral', () => {
+		expect(desgloseEgreso(recienCargadas, 379, 'oral', true)).toEqual({ principal: 203, tutelas: 153, conciliaciones: 23 });
+	});
+
+	it('da lo mismo si ya estaban reclasificadas', () => {
+		const reclasificadas = recienCargadas.map((r) =>
+			r.egresoEfectivo === 112 || r.egresoEfectivo === 20 || r.egresoEfectivo === 19 || r.egresoEfectivo === 2
+				? { ...r, clase: 'tutelas' as const }
+				: r
+		);
+		expect(desgloseEgreso(reclasificadas, 379, 'oral', true)).toEqual({ principal: 203, tutelas: 153, conciliaciones: 23 });
+	});
+
+	it('si las cifras no cuadran con el egreso guardado, no se desglosa', () => {
+		expect(desgloseEgreso(recienCargadas, 400, 'oral', true)).toBeNull();
 	});
 });
