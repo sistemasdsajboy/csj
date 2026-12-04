@@ -24,6 +24,7 @@ const integral = {
 	calidadMotivacion: null,
 	organizacionMotivacion: null,
 	publicacionesMotivacion: null,
+	eficienciaMotivacion: null,
 	descuentosEditados: [],
 	plantillasEficiencia: [],
 	motivacionLibre: null,

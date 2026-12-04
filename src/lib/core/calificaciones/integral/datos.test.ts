@@ -11,6 +11,17 @@ describe('frase de los días descontados', () => {
 			'veintiún (21) días de vacaciones (del 02/01/2025 al 31/01/2025)'
 		);
 	});
+
+	it('vacaciones y licencias con 0 días descontables salen con sus días hábiles; las demás, no', () => {
+		const novedades = [
+			{ type: 'vacaciones', from: fecha('2025-07-01'), to: fecha('2025-07-21'), diasDescontables: 0, days: 15 },
+			{ type: 'licencia', from: fecha('2025-09-01'), to: fecha('2025-09-03'), diasDescontables: 0, days: 3 },
+			{ type: 'comision', from: fecha('2025-10-01'), to: fecha('2025-10-02'), diasDescontables: 0, days: 2 },
+		];
+		expect(fraseDescuentos(novedades)).toBe(
+			'quince (15) días de vacaciones (del 01/07/2025 al 21/07/2025) y tres (3) días de licencia (del 01/09/2025 al 03/09/2025)'
+		);
+	});
 });
 
 describe('nombre del funcionario: viene del sistema, solo se elige dónde se parte', () => {

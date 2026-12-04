@@ -24,19 +24,27 @@ const TIPOS_NOVEDAD: Record<string, string> = {
 	otras: 'otras novedades',
 };
 
-type NovedadDescuento = Pick<NovedadFuncionario, 'type' | 'from' | 'to' | 'diasDescontables'> & { id?: string };
+type NovedadDescuento = Pick<NovedadFuncionario, 'type' | 'from' | 'to' | 'diasDescontables'> & { id?: string; days?: number };
 
 /**
- * Una entrada por novedad con días descontables, en orden de fecha. La
- * descripción es lo que quien califica puede modificar; los días no.
+ * Vacaciones y licencias se registran con 0 días descontables porque SIERJU ya
+ * los descuenta, pero la motivación debe nombrarlas: van con sus días hábiles.
+ */
+const SIEMPRE_EN_LA_MOTIVACION = new Set(['vacaciones', 'licencia']);
+const diasDeLaMotivacion = (n: NovedadDescuento) =>
+	n.diasDescontables > 0 ? n.diasDescontables : SIEMPRE_EN_LA_MOTIVACION.has(n.type) ? (n.days ?? 0) : 0;
+
+/**
+ * Una entrada por novedad con días descontables (o vacaciones y licencias), en
+ * orden de fecha. La descripción es lo que quien califica puede modificar; los días no.
  */
 export const descuentosDeNovedades = (novedades: NovedadDescuento[]): DescuentoNovedad[] =>
 	novedades
-		.filter((n) => n.diasDescontables > 0)
+		.filter((n) => diasDeLaMotivacion(n) > 0)
 		.sort((a, b) => a.from.getTime() - b.from.getTime())
 		.map((n) => ({
 			novedadId: n.id ?? '',
-			dias: n.diasDescontables,
+			dias: diasDeLaMotivacion(n),
 			descripcion: `${TIPOS_NOVEDAD[n.type] ?? n.type} (del ${fechaCorta(n.from)} al ${fechaCorta(n.to)})`,
 		}));
 

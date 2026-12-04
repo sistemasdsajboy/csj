@@ -4,6 +4,7 @@ import {
 	descuentosPorJuzgado,
 	descuentosPredeterminados,
 	factoresDe,
+	eficienciaPredeterminada,
 	redaccionDe,
 	revisarCompletitud,
 	seccionesMotivacion,
@@ -28,6 +29,7 @@ import { conGenero } from '$lib/core/calificaciones/integral/redaccion';
 import { exigirRol } from '$lib/server/acceso';
 import { db } from '$lib/server/db-client';
 import { cargarEntrada, firmasConfiguradas } from '$lib/server/formato-integral/entrada';
+import type { CalificacionIntegral } from '@prisma/client';
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
@@ -111,6 +113,8 @@ export const load = (async ({ params, locals }) => {
 		resultado: calcularIntegral(factores),
 		avisos: revisarCompletitud(entrada),
 		motivacion: seccionesMotivacion(entrada),
+		// El texto de eficiencia que arma el sistema (con lo guardado), para poder modificarlo.
+		eficienciaPredeterminada: eficienciaPredeterminada(entrada),
 		seDigita: seDigitaIntegral(cp.estado),
 		puedeEditar: seDigitaIntegral(cp.estado) && ROLES_QUE_DIGITAN.some((r) => locals.user?.roles.includes(r)),
 		puedeDescargar: cp.estado === 'revision' || cp.estado === 'aprobada',
@@ -162,6 +166,8 @@ const formulario = z.object({
 	organizacionMotivacionBase: base,
 	publicacionesMotivacion: textoLargo,
 	publicacionesMotivacionBase: base,
+	eficienciaMotivacion: textoLargo,
+	eficienciaMotivacionBase: base,
 	motivacionLibre: textoLargo,
 	// Ponente y presidente no vienen del formulario: salen de Configuración → Firmas.
 	iniciales: texto,
@@ -260,6 +266,20 @@ export const actions = {
 							: [];
 					})
 				: [];
+		// Eficiencia modificada a mano: se compara con el texto que arma el sistema con lo que se guarda ahora.
+		const eficienciaPre = comoTexto(
+			eficienciaPredeterminada({
+				funcionario: { nombres: '', apellidos: '', cedula: '', genero: d.genero },
+				eficiencia,
+				integral: { ...(cp.integral ?? {}), descuentosEditados, plantillasEficiencia } as CalificacionIntegral,
+				redaccion,
+			})
+		);
+		const eficienciaTexto = d.eficienciaMotivacion ? conGenero(d.eficienciaMotivacion, d.genero) : null;
+		const eficienciaMotivacion =
+			d.eficienciaMotivacionBase === undefined || !eficienciaTexto || mismoTexto(eficienciaTexto, eficienciaPre)
+				? null
+				: { texto: eficienciaTexto, base: d.eficienciaMotivacionBase };
 
 		await db.$transaction([
 			db.funcionario.update({ where: { id: cp.funcionario.id }, data: { genero: d.genero, ...(partes ?? {}) } }),
@@ -283,6 +303,7 @@ export const actions = {
 							calidadMotivacion: editada('calidad', d.calidadMotivacion, d.calidadMotivacionBase),
 							organizacionMotivacion: editada('organizacion', d.organizacionMotivacion, d.organizacionMotivacionBase),
 							publicacionesMotivacion: editada('publicaciones', d.publicacionesMotivacion, d.publicacionesMotivacionBase),
+							eficienciaMotivacion,
 							descuentosEditados,
 							plantillasEficiencia,
 							motivacionLibre: d.motivacionLibre ? conGenero(d.motivacionLibre, d.genero) : null,

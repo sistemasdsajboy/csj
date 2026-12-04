@@ -348,6 +348,8 @@ type CalificacionIntegral {
   calidadMotivacion       MotivacionEditada?
   organizacionMotivacion  MotivacionEditada?
   publicacionesMotivacion MotivacionEditada?
+  /// Texto de eficiencia modificado a mano. Sin él sale el que arma el sistema con el cálculo.
+  eficienciaMotivacion    MotivacionEditada?
   /// Descripción de cada novedad con días descontados, modificada a mano, para la motivación de
   /// eficiencia ("se descontaron un (1) día de <descripción>"). El número de días sale de la novedad.
   descuentosEditados      DescuentoEditado[]

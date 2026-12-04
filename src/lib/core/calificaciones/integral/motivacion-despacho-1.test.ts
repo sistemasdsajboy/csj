@@ -107,6 +107,7 @@ describe('calificación del despacho 1 en el formato', () => {
 		calidadMotivacion: null,
 		organizacionMotivacion: null,
 		publicacionesMotivacion: null,
+		eficienciaMotivacion: null,
 		descuentosEditados: [],
 		plantillasEficiencia: [],
 		motivacionLibre: null,

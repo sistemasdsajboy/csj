@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	datosDocumento,
 	descuentosPorJuzgado,
+	eficienciaPredeterminada,
 	revisarCompletitud,
 	seccionesMotivacion,
 	seDigitaIntegral,
@@ -28,6 +29,7 @@ const integral: CalificacionIntegral = {
 	calidadMotivacion: null,
 	organizacionMotivacion: null,
 	publicacionesMotivacion: null,
+	eficienciaMotivacion: null,
 	descuentosEditados: [],
 	plantillasEficiencia: [],
 	motivacionLibre: null,
@@ -299,6 +301,24 @@ describe('calificación integral al final de la motivación (despacho 2)', () =>
 		// Los textos que se digitan no llevan negrilla.
 		const calidad = datosDocumento(entrada()).secciones[0];
 		expect(calidad.parrafos.every((p) => p.partes.every((x) => !x.n))).toBe(true);
+	});
+});
+
+describe('texto de eficiencia modificado a mano', () => {
+	it('manda lo modificado, y avisa si después cambian sus datos', () => {
+		const pre = comoTexto(eficienciaPredeterminada(entrada()));
+		const e = entrada({ eficienciaMotivacion: { texto: 'Texto de eficiencia propio.\n\nSegundo párrafo.', base: pre } });
+		expect(seccionesMotivacion(e).find((s) => s.clave === 'eficiencia')!.parrafos).toEqual([
+			'Texto de eficiencia propio.',
+			'Segundo párrafo.',
+		]);
+		expect(revisarCompletitud(e).join(' ')).not.toContain('El texto de eficiencia se modificó');
+		const viejo = entrada({ eficienciaMotivacion: { texto: 'Texto propio.', base: 'otro texto de antes' } });
+		expect(revisarCompletitud(viejo).join(' ')).toContain('El texto de eficiencia se modificó a mano y después cambiaron sus datos');
+	});
+
+	it('sin modificar, sale el que arma el sistema', () => {
+		expect(seccionesMotivacion(entrada()).find((s) => s.clave === 'eficiencia')!.parrafos).toEqual(eficienciaPredeterminada(entrada()));
 	});
 });
 

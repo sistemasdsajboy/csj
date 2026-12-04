@@ -65,8 +65,6 @@
 					organizacionFechaVisita: /^\d{4}-\d{2}-\d{2}$/.test(fechaVisita) ? new Date(`${fechaVisita}T00:00:00Z`) : null,
 				});
 	});
-	// Se recalcula al guardar: los días descontados y la especialidad cambian este texto.
-	const eficienciaGuardada = $derived(data.motivacion.find((m) => m.clave === 'eficiencia'));
 	// Títulos de la sección 4: cada despacho con los suyos.
 	const titulo = (n: number, nombre: string) => (d1 ? `Factor ${nombre}` : `${n}. Factor ${nombre}`);
 	const vivo = $derived.by(() => {
@@ -532,8 +530,8 @@
 					{#if data.redaccion}
 						<p class="text-sm text-slate-600 dark:text-slate-300">
 							Calidad, organización y publicaciones salen con los textos predeterminados del {d1 ? 'despacho 1' : 'despacho 2'} y los datos de
-							arriba, y se pueden modificar. Eficiencia la arma el sistema{d1 ? ' con la especialidad elegida' : ''} y no se modifica. Párrafos
-							separados por una línea en blanco.
+							arriba. Eficiencia la arma el sistema con la calificación de rendimiento{d1 ? ' y la especialidad elegida' : ''}. Todos se
+							pueden modificar. Párrafos separados por una línea en blanco.
 						</p>
 						<MotivacionEditable
 							name="calidadMotivacion"
@@ -562,18 +560,16 @@
 							filas={12}
 							clase={`${campo} py-2 font-serif leading-relaxed`}
 						/>
-						<div class="space-y-1.5">
-							<div class="text-sm font-medium">
-								{titulo(3, 'eficiencia o rendimiento')} <span class="font-normal text-slate-500">(sale del sistema, no se modifica)</span>
-							</div>
-							<div
-								class="max-h-64 space-y-2 overflow-y-auto rounded-md border bg-slate-50 px-3 py-2 font-serif text-sm leading-relaxed text-slate-700 dark:bg-slate-900 dark:text-slate-300"
-							>
-								{#each eficienciaGuardada?.parrafos ?? [] as parrafo}
-									<p>{parrafo}</p>
-								{/each}
-							</div>
-						</div>
+						<MotivacionEditable
+							name="eficienciaMotivacion"
+							etiqueta={titulo(3, 'eficiencia o rendimiento')}
+							ayuda="Sale de la calificación de rendimiento. Los días descontados y la especialidad de arriba lo cambian al guardar; si lo modifica a mano, ya no se ajusta solo."
+							predeterminada={data.eficienciaPredeterminada}
+							guardada={i?.eficienciaMotivacion}
+							vacio="Sin texto de eficiencia."
+							filas={16}
+							clase={`${campo} py-2 font-serif leading-relaxed`}
+						/>
 						<MotivacionEditable
 							name="publicacionesMotivacion"
 							etiqueta={titulo(4, 'publicaciones')}
