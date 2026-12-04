@@ -26,6 +26,12 @@ describe('calidad (despacho 1)', () => {
 		expect(t[1]).toContain('del funcionario se encuentra');
 	});
 
+	it('ejecución de penas: termina en "por el superior funcional." sin el cuadro anexo, como su formato', () => {
+		const t = motivacionCalidadDespacho1({ genero: 'femenino', formularios: 10, articulo29: false, sinCuadroAnexo: true })[0];
+		expect(t).toMatch(/de los 10 formularios remitidos a este Consejo Seccional por el superior funcional\.$/);
+		expect(t).not.toContain('cuadro anexo');
+	});
+
 	it('un solo formulario, en singular', () => {
 		const t = motivacionCalidadDespacho1({ genero: 'femenino', formularios: 1, articulo29: false })[0];
 		expect(t).toContain('en el formulario diligenciado');
@@ -147,7 +153,7 @@ describe('calificación del despacho 1 en el formato', () => {
 	it('quién notifica: avisa si falta y si la configuración cambió después de guardar', () => {
 		const notifica = { nombre: 'NOMBRE', cargo: 'Secretaria', cedula: '1', expedicion: 'Tunja' };
 		expect(revisarCompletitud(entrada())).toContain(
-			'Falta quién notifica por correo (Configuración → Firmas): la notificación del formato sale en blanco.'
+			'Falta quién notifica por correo: se configura en Configuración, Firmas. Mientras tanto, la notificación del formato sale en blanco.'
 		);
 		expect(revisarCompletitud(entrada({ notifica })).join(' ')).not.toContain('Falta quién notifica');
 		const cambiado = {

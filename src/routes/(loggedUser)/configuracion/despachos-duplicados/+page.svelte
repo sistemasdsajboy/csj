@@ -93,7 +93,7 @@
 						<p>Los dos despachos tenían registro para el mismo funcionario y periodo.</p>
 						{#each plan.audienciasARedigitar as a}
 							<div class="pt-1">
-								{a.funcionario} · {a.periodo} — se conserva {a.seConserva}, se descarta {a.seDescarta}
+								{a.funcionario} · {a.periodo}: se conserva {a.seConserva}, se descarta {a.seDescarta}
 							</div>
 						{/each}
 					</div>

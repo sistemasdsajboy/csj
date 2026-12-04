@@ -6,6 +6,7 @@ import {
 	factoresDe,
 	eficienciaPredeterminada,
 	redaccionDe,
+	soloEjecucionDePenas,
 	revisarCompletitud,
 	seccionesMotivacion,
 	seDigitaIntegral,
@@ -72,6 +73,8 @@ export const load = (async ({ params, locals }) => {
 		// Sin quién notifica: la página no lo usa de aquí (lo muestra `firmas`) y trae su cédula.
 		integral: cp.integral ? { ...cp.integral, notifica: null } : null,
 		redaccion: entrada.redaccion,
+		// Despacho 1, ejecución de penas: su texto de calidad no cita el cuadro anexo.
+		calidadSinCuadroAnexo: entrada.redaccion === 'despacho1' && soloEjecucionDePenas(entrada),
 		// Despacho 1: la especialidad (redacción de eficiencia) de cada juzgado con días laborados.
 		plantillasPorJuzgado:
 			entrada.redaccion === 'despacho1'
@@ -104,7 +107,7 @@ export const load = (async ({ params, locals }) => {
 			// Quién notifica por correo: el nombre y el cargo, como sale en el formato.
 			notifica: (() => {
 				const n = entrada.firmasConfiguradas?.notifica ?? (cp.integral?.notifica?.nombre?.trim() ? cp.integral.notifica : null);
-				return n ? `${n.nombre}${n.cargo?.trim() ? ` – ${n.cargo.trim()}` : ''}` : null;
+				return n ? `${n.nombre}${n.cargo?.trim() ? `, ${n.cargo.trim()}` : ''}` : null;
 			})(),
 			notificaConfigurado: !!entrada.firmasConfiguradas?.notifica,
 		},
@@ -234,8 +237,6 @@ export const actions = {
 
 		// Un texto se guarda como modificado solo si quien califica lo tocó y quedó distinto
 		// del predeterminado con estos mismos datos; si no, sale el predeterminado.
-		const pre =
-			redaccion === 'despacho1' ? motivacionesPredeterminadasDespacho1(d) : motivacionesPredeterminadas({ ...d, periodo: cp.periodo });
 		// Con el género ya elegido, el texto modificado lo toma ("del (de la) funcionario (a)" → "del funcionario").
 		const editada = (f: FactorEditable, crudo: string | null, base: string | undefined) => {
 			const texto = crudo ? conGenero(crudo, d.genero) : crudo;
@@ -266,6 +267,14 @@ export const actions = {
 							: [];
 					})
 				: [];
+		// Los textos predeterminados con lo que se guarda ahora (el despacho 1 depende de la especialidad elegida).
+		const pre =
+			redaccion === 'despacho1'
+				? motivacionesPredeterminadasDespacho1({
+						...d,
+						calidadSinCuadroAnexo: soloEjecucionDePenas({ eficiencia, integral: { plantillasEficiencia } as CalificacionIntegral }),
+					})
+				: motivacionesPredeterminadas({ ...d, periodo: cp.periodo });
 		// Eficiencia modificada a mano: se compara con el texto que arma el sistema con lo que se guarda ahora.
 		const eficienciaPre = comoTexto(
 			eficienciaPredeterminada({

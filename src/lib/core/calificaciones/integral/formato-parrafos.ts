@@ -23,12 +23,16 @@ const ENTEROS = [
 ];
 
 /** Solo el comienzo, hasta los dos puntos: los nombres de los subfactores del despacho 1. */
-const COMIENZOS = [/^-\s?Subfactor [^:]+:/, /^-\s?Factor eficiencia o rendimiento [^:]+:/, /^PUNTAJE DEL SUBFACTOR:/];
+// El de control de garantías del promiscuo oral y escrito empieza con el signo menos (−), como su formato;
+// en el de oral y escrito, el puntaje de audiencias va en mitad del párrafo.
+const COMIENZOS = [/^[-−]\s?Subfactor [^:]+:/, /^-\s?Factor eficiencia o rendimiento [^:]+:/, /PUNTAJE DEL SUBFACTOR:/];
 
 /** El resultado de una cuenta (el grupo 1). */
 const RESULTADOS = [
 	/ = (\d+,\d+)\.?$/,
-	/ X (?:40|45|5) = (\d+,\d+)/,
+	/ X (?:40|45) = (\d+,\d+)/,
+	// El puntaje de audiencias del despacho 1 va sin decimales: "X 5 = 5."
+	/ X 5 = (\d+(?:,\d+)?)/,
 	/el puntaje es de (\d+,\d+)/,
 	/[Pp]romedio: (\d+,\d+)/,
 	// "Total subfactores ...: 28,48." (despacho 1).

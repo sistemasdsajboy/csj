@@ -53,8 +53,8 @@
 </script>
 
 <div class="space-y-1.5">
-	<Label for={name}>{etiqueta}</Label>
-	{#if ayuda}<p class="text-xs text-slate-500">{ayuda}</p>{/if}
+	<Label for={name} class="text-base font-semibold">{etiqueta}</Label>
+	{#if ayuda}<p class="text-sm text-slate-600 dark:text-slate-400">{ayuda}</p>{/if}
 	<textarea
 		id={name}
 		{name}
@@ -67,22 +67,26 @@
 	{#if editada}
 		<input type="hidden" name={`${name}Base`} value={base} />
 	{/if}
-	<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+	<div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400">
 		<span>
 			{#if editada}
 				Modificado a mano: ya no se ajusta solo a los datos.
 			{:else if predeterminada?.length}
-				Texto predeterminado: se ajusta solo a los datos mientras no lo modifique. Puede modificarlo.
+				Este texto se arma solo con los datos de arriba. Puede modificarlo.
 			{/if}
 		</span>
 		{#if editada && predeterminada?.length}
-			<button type="button" class="underline hover:text-slate-800 dark:hover:text-slate-200" onclick={volver}>
+			<button
+				type="button"
+				class="rounded-md border px-3 py-1.5 font-medium hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+				onclick={volver}
+			>
 				Volver al texto predeterminado
 			</button>
 		{/if}
 	</div>
 	{#if desactualizada}
-		<p class="text-xs text-amber-700 dark:text-amber-300">
+		<p class="text-sm text-amber-700 dark:text-amber-300">
 			Los datos de este factor cambiaron después de modificar el texto: revise que siga diciendo lo correcto, o vuelva al texto
 			predeterminado.
 		</p>

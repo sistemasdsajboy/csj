@@ -188,7 +188,8 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain(
 			'Respuesta efectiva demanda de justicia: egreso base calificación: 406 / Carga de la funcionaria: 739 X 40 = 21,98.'
 		);
-		expect(t).toContain('/ audiencias programadas X 5 = 5,00.');
+		expect(t).toContain('/ audiencias programadas X 5 = 5.');
+		expect(t).toContain('Audiencias efectivamente atendidas: 55 - audiencias aplazadas');
 		expect(t).toContain('RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA Y ATENCIÓN DE AUDIENCIAS PROGRAMADAS: 26,98.');
 		expect(t).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 26,98\.$/);
 		expect(t).not.toContain('SISTEMA ORAL');
@@ -203,7 +204,10 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain('PUNTAJE CONSOLIDADO FACTOR EFICIENCIA O RENDIMIENTO');
 		expect(t).toContain('ni los del área escritural, las acciones de tutela, los incidentes de desacato y el área de control de garantías');
 		expect(t).toContain('egreso control de garantías: 106 audiencias atendidas');
-		expect(t).toContain('egreso control de garantías: 106 / Carga del funcionario: 113 X 45 = 42,21.');
+		expect(t).toContain('egreso control de garantías: 106 / carga del funcionario: 113 X 45 = 42,21.');
+		expect(t).toContain('− Subfactor Control de Garantías: - Carga control de garantías despacho: 113');
+		expect(t).toContain('Audiencias efectivamente atendidas: 164, audiencias aplazadas');
+		expect(t).toContain('artículo 62 del Acuerdo PSAA16-10618; Egreso base para calificación: 96 procesos');
 		expect(t).toContain('de los Juzgados Promiscuos Municipales');
 		// Con 28,48 + 45,00 + 42,21 el promedio daría 38,56: se muestran las cifras completas.
 		expect(t).toContain('promedio de las tres áreas');
@@ -220,7 +224,7 @@ describe('eficiencia con la redacción del despacho 1', () => {
 			'Para calcular los días laborados de la funcionaria se descontó un (1) día de permiso para actividades de la Escuela Judicial Rodrigo Lara Bonilla (del 19/09/2025 al 19/09/2025).'
 		);
 		expect(t).toContain('100 / Carga proporcional: 156,31 X 40 = 25,59.');
-		expect(t).toContain('46 / Carga proporcional: 45,80 X 45 = 45,00.');
+		expect(t).toContain('46 / carga proporcional: 45,80 X 45 = 45,00.');
 		expect(t).toContain('promedio de las dos áreas');
 	});
 
@@ -230,6 +234,9 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain('JUZGADO 001 PROMISCUO DE FAMILIA DEL CIRCUITO DE GARAGOA: Período');
 		expect(t).not.toContain('JUZGADO 003 CIVIL MUNICIPAL DE TUNJA');
 		expect(t).toContain('134 / Carga proporcional: 98,15 X 45 = 45,00.');
+		// Su formato de familia deja el puntaje de audiencias en el mismo párrafo y separa con coma.
+		expect(t).toContain('atendidas: 111, audiencias aplazadas');
+		expect(t).toContain('con justificación: 7. PUNTAJE DEL SUBFACTOR:');
 		expect(t).toContain('PONDERACIÓN POR DÍAS LABORADOS');
 		expect(t).toContain('laboró en dos despachos');
 		expect(t).toContain('(37,83 × 134 + 28,48 × 93) / 227 = 34,00.');
@@ -307,5 +314,19 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).not.toContain('undefined');
 		expect(t).not.toContain('NaN');
 		expect(t).not.toContain('//');
+	});
+
+	it('el texto queda ordenado: sin espacios de más ni palabras repetidas', () => {
+		const todos = [civil, ventaquemada, motavita, familia, garagoa, garantias, penalCircuito, ejecucion];
+		for (const genero of ['femenino', 'masculino'] as const) {
+			for (const d of [...todos.map((x) => [x]), todos]) {
+				for (const linea of texto(d, 40, genero).split('\n')) {
+					expect(linea, linea).not.toMatch(/ {2}/);
+					expect(linea, linea).not.toMatch(/ [,.:;]/);
+					expect(linea, linea).not.toMatch(/^\s|\s$/);
+					expect(linea, linea).not.toMatch(/(?<!\p{L})(\p{L}{3,}) \1(?!\p{L})/iu);
+				}
+			}
+		}
 	});
 });

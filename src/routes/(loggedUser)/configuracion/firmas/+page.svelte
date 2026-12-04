@@ -48,7 +48,7 @@
 		<fieldset disabled={guardando} class="space-y-6">
 			<section class="space-y-4">
 				<h3 class="font-semibold">Consejero ponente de cada despacho</h3>
-				<p class="text-xs text-slate-500">
+				<p class="text-sm text-slate-600 dark:text-slate-400">
 					Escriba la línea tal como sale en el formato, debajo de "CONSEJO SECCIONAL DE LA JUDICATURA BOYACÁ – CASANARE".
 				</p>
 				{#each data.despachos as despacho (despacho.id)}
@@ -62,7 +62,9 @@
 							placeholder="Consejera Ponente: NOMBRE"
 						/>
 						{#if despacho.ultimoUsado}
-							<p class="text-xs text-slate-500">Lo último que se digitó en una calificación de este despacho: {despacho.ultimoUsado}</p>
+							<p class="text-sm text-slate-600 dark:text-slate-400">
+								Lo último que se digitó en una calificación de este despacho: {despacho.ultimoUsado}
+							</p>
 						{/if}
 					</div>
 				{/each}
@@ -72,15 +74,17 @@
 				<h3 class="font-semibold">Presidente de la sala</h3>
 				<Label for="presidente">Nombre</Label>
 				<Input id="presidente" name="presidente" value={data.presidente} maxlength={data.maximo} placeholder="NOMBRE" />
-				<p class="text-xs text-slate-500">Sale en el formato como "Firma Presidente – NOMBRE".</p>
+				<p class="text-sm text-slate-600 dark:text-slate-400">Sale en el formato como "Firma Presidente – NOMBRE".</p>
 				{#if data.presidenteUltimoUsado}
-					<p class="text-xs text-slate-500">Lo último que se digitó en una calificación: {data.presidenteUltimoUsado}</p>
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						Lo último que se digitó en una calificación: {data.presidenteUltimoUsado}
+					</p>
 				{/if}
 			</section>
 
 			<section class="space-y-4">
 				<h3 class="font-semibold">Quién notifica por correo electrónico</h3>
-				<p class="text-xs text-slate-500">
+				<p class="text-sm text-slate-600 dark:text-slate-400">
 					Con quién notifica, la notificación del formato sale llena: "En Tunja, a los (ver correo electrónico) días...", el nombre y la
 					cédula del funcionario calificado y los de quien notifica. Sin nombre, esas líneas salen en blanco para llenar a mano.
 				</p>

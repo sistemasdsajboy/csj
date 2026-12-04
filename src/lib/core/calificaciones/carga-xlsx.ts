@@ -213,7 +213,7 @@ export const createRegistrosCalificacionFromXlsx = async (file: File) => {
 			repetidas.slice(0, 3).map(async ([clave]) => {
 				const [funcionarioId, clase, categoria, desde] = clave.split('|');
 				const f = await db.funcionario.findFirst({ where: { id: funcionarioId }, select: { nombre: true } });
-				return `${f?.nombre ?? 'un funcionario'} — ${clase} / ${categoria}, desde ${desde}`;
+				return `${f?.nombre ?? 'un funcionario'}: ${clase} / ${categoria}, desde ${desde}`;
 			})
 		);
 		throw new Error(
@@ -376,7 +376,7 @@ async function getDespachoFromXlsxFileString(
 	const codigosAnteriores = codigosAnterioresTrasFusion({ codigo }, [{ codigo: decision.codigoAnterior, codigosAnteriores: yaAnotados }]);
 	const despacho = await db.despacho.update({ where: { id: decision.id }, data: { codigo, codigosAnteriores } });
 	avisos.push(
-		`El juzgado ${despacho.nombre} cambió de código: ${decision.codigoAnterior} → ${codigo}. ` +
+		`El juzgado ${despacho.nombre} cambió de código: antes ${decision.codigoAnterior}, ahora ${codigo}. ` +
 			`Se actualizó el despacho que ya existía, en vez de crear uno nuevo, para no partir su historial.`
 	);
 	return { despacho, avisos };

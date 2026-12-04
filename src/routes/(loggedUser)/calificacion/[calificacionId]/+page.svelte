@@ -185,7 +185,10 @@
 				{exportando === 'excel' ? 'Generando…' : 'Exportar Excel'}
 			</Button>
 			{#if calificacion.calificacion.estado === 'revision' || calificacion.calificacion.estado === 'aprobada'}
-				<Button variant="outline" href={`/calificacion/${calificacion.calificacion.id}/integral`}>Calificación integral</Button>
+				<!-- Resaltado: es a donde va el despacho que califica. -->
+				<Button href={`/calificacion/${calificacion.calificacion.id}/integral`} class="bg-sky-700 text-white hover:bg-sky-800"
+					>Calificación integral</Button
+				>
 			{/if}
 			<div class="grow"></div>
 			<EstadoCalificacion estado={calificacion.calificacion.estado} />
@@ -233,7 +236,7 @@
 
 		{#if traspasoPorCambioDeCodigo.length}
 			<div class="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900">
-				<h3 class="font-bold">Traspaso por cambio de código — no entra en el cálculo</h3>
+				<h3 class="font-bold">Traspaso por cambio de código: no entra en el cálculo</h3>
 				<p class="pt-1 text-sm">
 					El juzgado cambió de código el
 					<span class="font-medium">{formatDate(traspasoPorCambioDeCodigo[0].hasta)}</span>. El reporte del código anterior se cerró

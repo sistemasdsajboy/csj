@@ -16,14 +16,14 @@ export const MAXIMOS = { calidad: 42, eficiencia: 45, organizacion: 12, publicac
  * argumentos para motivar del despacho 2). El texto elegido fija el puntaje.
  */
 export const OPCIONES_ORGANIZACION = {
-	completo: { puntaje: 12, etiqueta: 'Texto 1 – 12 puntos: cumple todos los subfactores' },
+	completo: { puntaje: 12, etiqueta: '12 puntos: cumple todos los subfactores' },
 	sinArl: {
 		puntaje: 11,
-		etiqueta: 'Texto 2 – 11 puntos: no participó en actividades de formación ni de seguridad y salud en el trabajo (ARL)',
+		etiqueta: '11 puntos: no participó en actividades de formación ni de seguridad y salud en el trabajo (ARL)',
 	},
-	sinEscuela: { puntaje: 10, etiqueta: 'Texto 3 – 10 puntos: no participó en los programas de la Escuela Judicial' },
-	sinAmbos: { puntaje: 9, etiqueta: 'Texto 4 – 9 puntos: ni ARL ni Escuela Judicial' },
-	otro: { puntaje: null, etiqueta: 'Otro – puntaje y texto a mano' },
+	sinEscuela: { puntaje: 10, etiqueta: '10 puntos: no participó en los programas de la Escuela Judicial' },
+	sinAmbos: { puntaje: 9, etiqueta: '9 puntos: no participó ni en la ARL ni en la Escuela Judicial' },
+	otro: { puntaje: null, etiqueta: 'Otro puntaje (se escribe a mano)' },
 } as const;
 
 export type OpcionOrganizacion = keyof typeof OPCIONES_ORGANIZACION;
