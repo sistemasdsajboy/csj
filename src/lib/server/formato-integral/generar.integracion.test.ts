@@ -45,6 +45,7 @@ describe.skipIf(!activa)('formato de calificación integral con datos reales', (
 				calidadMotivacion: null,
 				organizacionMotivacion: null,
 				publicacionesMotivacion: null,
+				eficienciaMotivacion: null,
 				descuentosEditados: [],
 				plantillasEficiencia: [],
 				motivacionLibre: null,

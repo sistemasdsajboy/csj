@@ -126,10 +126,9 @@ export function seccionesMotivacion(e: EntradaDocumento): Seccion[] {
 	// Despacho 2: "Otro" sin texto propio deja solo el párrafo general; falta la motivación del puntaje.
 	if (!d1 && i?.organizacionOpcion === 'otro' && !parrafosLibres(i.organizacionMotivacion?.texto).length && pre.organizacion)
 		organizacion = [...organizacion, pendiente('escribir la motivación del puntaje de organización del trabajo.')];
-	const despachos = despachosConDescuentos(e);
-	const eficiencia = d1
-		? motivacionEficienciaDespacho1({ genero, despachos, ponderada: e.eficiencia.ponderada, elegidas: i?.plantillasEficiencia })
-		: motivacionEficiencia({ genero, despachos, ponderada: e.eficiencia.ponderada });
+	// Eficiencia: la arma el sistema con el cálculo; si se modificó a mano, manda lo modificado.
+	const eficienciaPropia = parrafosLibres(i?.eficienciaMotivacion?.texto).map((p) => conGenero(p, genero));
+	const eficiencia = eficienciaPropia.length ? eficienciaPropia : eficienciaPredeterminada(e);
 	const publicaciones = elegir(
 		i?.publicacionesMotivacion,
 		pre.publicaciones,
@@ -148,6 +147,18 @@ export function seccionesMotivacion(e: EntradaDocumento): Seccion[] {
 	// Despacho 2: cierra con la suma de los cuatro factores y la categoría.
 	if (!d1) secciones.push({ titulo: 'CALIFICACIÓN INTEGRAL.', parrafos: parrafoIntegral(e), clave: 'integral' });
 	return secciones;
+}
+
+/**
+ * El texto de eficiencia que arma el sistema con el cálculo, los días descontados
+ * (con sus descripciones modificadas) y, en el despacho 1, la especialidad de cada juzgado.
+ */
+export function eficienciaPredeterminada(e: Pick<EntradaDocumento, 'funcionario' | 'eficiencia' | 'integral' | 'redaccion'>): string[] {
+	const genero = e.funcionario.genero;
+	const despachos = despachosConDescuentos(e);
+	return e.redaccion === 'despacho1'
+		? motivacionEficienciaDespacho1({ genero, despachos, ponderada: e.eficiencia.ponderada, elegidas: e.integral?.plantillasEficiencia })
+		: motivacionEficiencia({ genero, despachos, ponderada: e.eficiencia.ponderada });
 }
 
 const RANGOS = {
@@ -201,7 +212,7 @@ export const descuentosPredeterminados = (e: Pick<EntradaDocumento, 'eficiencia'
  * Los despachos de eficiencia con las descripciones de los descuentos
  * modificadas a mano, si las hay. Cada juzgado arma su frase con sus novedades.
  */
-function despachosConDescuentos(e: EntradaDocumento): DespachoEficiencia[] {
+function despachosConDescuentos(e: Pick<EntradaDocumento, 'eficiencia' | 'integral'>): DespachoEficiencia[] {
 	const editados = e.integral?.descuentosEditados ?? [];
 	if (!editados.length) return e.eficiencia.despachos;
 	const propia = (novedadId: string) => parrafosLibres(editados.find((x) => x.novedadId === novedadId)?.texto).join(' ');
@@ -409,6 +420,10 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 				avisos.push(
 					`El texto de ${NOMBRE_EDITABLE[f]} se modificó a mano y después cambiaron sus datos: revise que siga diciendo lo correcto.`
 				);
+		if (i.eficienciaMotivacion && !mismoTexto(i.eficienciaMotivacion.base, comoTexto(eficienciaPredeterminada(e))))
+			avisos.push(
+				'El texto de eficiencia se modificó a mano y después cambiaron sus datos (cálculo, días descontados o especialidad): revise que siga diciendo lo correcto.'
+			);
 		// Una descripción modificada cuya novedad cambió después (fechas o tipo).
 		const detalle = descuentosPredeterminados(e);
 		const cambiadas = (i.descuentosEditados ?? []).filter((x) => {
