@@ -81,7 +81,7 @@ function lineaPuntaje(
 	prefijo: string,
 	maximo: 40 | 45,
 	conCapacidad: boolean,
-	o: { egreso?: string; cargaFuncionario?: string } = {}
+	o: { egreso?: string; cargaFuncionario?: string; garantias?: boolean } = {}
 ) {
 	const base = baseDelSubfactor(s, d, conCapacidad);
 	if (base.valor <= 0) return `${prefijo}: como la carga base para la calificación es de cero, el puntaje del subfactor es de ${cifra(0)}.`;
@@ -94,25 +94,36 @@ function lineaPuntaje(
 				? (o.cargaFuncionario ?? `Carga ${p.del} ${p.funcionario}`)
 				: 'Carga proporcional';
 	const puntaje = Math.min((s.egreso / base.valor) * maximo, maximo);
-	return `${prefijo}: ${o.egreso ?? 'egreso base calificación'}: ${cantidad(s.egreso)} / ${etiqueta}: ${cantidad(base.valor)} X ${maximo} = ${cifra(puntaje)}.`;
+	// La línea de control de garantías de sus formatos promiscuos: "46 / carga proporcional: 45,80 X 45 = 45,00."
+	const divisor = o.garantias ? `/ ${etiqueta.charAt(0).toLowerCase()}${etiqueta.slice(1)}:` : `/ ${etiqueta}:`;
+	return `${prefijo}: ${o.egreso ?? 'egreso base calificación'}: ${cantidad(s.egreso)} ${divisor} ${cantidad(base.valor)} X ${maximo} = ${cifra(puntaje)}.`;
 }
 
-function parrafosAudiencias(d: DespachoEficiencia, p: Palabras): string[] {
+/**
+ * Sus formatos escriben el puntaje de audiencias sin decimales ("X 5 = 5."). Los de oral y
+ * escrito separan las atendidas con coma, y el de juzgados no promiscuos oral y escrito
+ * deja el puntaje en el mismo párrafo.
+ */
+function parrafosAudiencias(d: DespachoEficiencia, p: Palabras, t?: PlantillaDespacho1): string[] {
 	const a = d.audiencias;
 	const puntaje = a?.programadas ? a.puntaje : 0;
+	const conComa = t === 'oralEscrito' || t === 'promiscuoOralEscrito';
 	const out: string[] = [];
 	if (!a || a.programadas === 0)
 		out.push(
 			`-Subfactor Atención de Audiencias Programadas: no se registraron audiencias programadas en el período; el puntaje del subfactor es de ${cifra(0)}.`
 		);
-	else
-		out.push(
+	else {
+		const datos =
 			`-Subfactor Atención de Audiencias Programadas: Audiencias programadas: ${a.programadas} - Audiencias efectivamente atendidas: ` +
-				`${a.atendidas} - audiencias aplazadas por causas ajenas ${p.al} ${p.funcionario}: ${a.ajenas} - audiencias aplazadas por causa ` +
-				`${p.del} ${p.funcionario} con justificación: ${a.justificadas}.`,
+			`${a.atendidas}${conComa ? ',' : ' -'} audiencias aplazadas por causas ajenas ${p.al} ${p.funcionario}: ${a.ajenas} - audiencias aplazadas por causa ` +
+			`${p.del} ${p.funcionario} con justificación: ${a.justificadas}.`;
+		const linea =
 			`PUNTAJE DEL SUBFACTOR: Audiencias efectivamente realizadas + aplazadas por causa no imputable ${p.al} ${p.funcionario} + aplazadas ` +
-				`por ${p.el} ${p.funcionario} con justificación / audiencias programadas X 5 = ${cifra(puntaje)}.`
-		);
+			`por ${p.el} ${p.funcionario} con justificación / audiencias programadas X 5 = ${Number.isInteger(puntaje) ? puntaje : cifra(puntaje)}.`;
+		if (t === 'oralEscrito') out.push(`${datos} ${linea}`);
+		else out.push(datos, linea);
+	}
 	out.push(
 		`Total subfactores RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA Y ATENCIÓN DE AUDIENCIAS PROGRAMADAS: ${cifra(d.oralMasAudiencias)}.`
 	);
@@ -224,7 +235,7 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 						: `${ultimoTrimestre}, ni las acciones de tutela y los incidentes de desacato, ${enTermino}`;
 		const datos =
 			`Carga total del despacho: ${cantidad(s.cargaDespacho)} procesos - Carga base para calificación ${p.del} ${p.funcionario}: ` +
-			`${cantidad(s.cargaFuncionario)} procesos – ${excluye}; Egreso base para calificación: ${cantidad(s.egreso)} procesos − contabilizado ` +
+			`${cantidad(s.cargaFuncionario)} procesos – ${excluye}; Egreso base para calificación: ${cantidad(s.egreso)} procesos −contabilizado ` +
 			`doble el egreso por conciliación−. ${cargaProporcional(s, p)}`;
 		if (promiscuoOral) parrafos.push('SUBFACTOR RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA:', datos);
 		else {
@@ -232,7 +243,7 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 			parrafos.push(`- Subfactor Respuesta Efectiva a la demanda de justicia: ${datos}`);
 		}
 		parrafos.push(lineaPuntaje(s, d, p, 'Respuesta efectiva demanda de justicia', d.esGarantias ? 45 : 40, true));
-		if (!d.esGarantias) parrafos.push(...parrafosAudiencias(d, p));
+		if (!d.esGarantias) parrafos.push(...parrafosAudiencias(d, p, t));
 		componentes.push({
 			area: d.esGarantias
 				? 'Respuesta efectiva a la demanda de Justicia'
@@ -249,7 +260,7 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 				`base para calificación ${p.del} ${p.funcionario}: ${cantidad(s.cargaFuncionario)} procesos – sin contar las demandas ingresadas ` +
 				`durante el último trimestre, las acciones de tutela y los incidentes de desacato que al finalizar el período estén dentro de los ` +
 				`términos para ser fallados y el área de control de garantías que se califica aparte conforme a lo establecido en el artículo ` +
-				`62 del Acuerdo PSAA16-10618; Egreso base para calificación: ${cantidad(s.egreso)} procesos − contabilizado doble el egreso por conciliación−. ${cargaProporcional(s, p)}`,
+				`62 del Acuerdo PSAA16-10618; Egreso base para calificación: ${cantidad(s.egreso)} procesos −contabilizado doble el egreso por conciliación−. ${cargaProporcional(s, p)}`,
 			lineaPuntaje(s, d, p, 'Respuesta efectiva demanda de justicia', 45, false)
 		);
 		if (varios) parrafos.push(`TOTAL FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ESCRITURAL: ${cifra(s.total)}.`);
@@ -261,11 +272,12 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 		if (promiscuoOral) parrafos.push('SUBFACTOR CONTROL DE GARANTÍAS:');
 		else if (varios) parrafos.push('FACTOR EFICIENCIA O RENDIMIENTO CONTROL DE GARANTÍAS');
 		parrafos.push(
-			`${promiscuoOral ? '' : '- Subfactor Control de Garantías: '}Carga control de garantías despacho: ${cantidad(s.cargaDespacho)} – Carga ` +
+			`${promiscuoOral ? '' : '− Subfactor Control de Garantías: - '}Carga control de garantías despacho: ${cantidad(s.cargaDespacho)} – Carga ` +
 				`control de garantías ${p.funcionario}: ${cantidad(s.cargaFuncionario)} - Inventario inicial más las solicitudes de audiencias ` +
 				`ingresadas durante el período; egreso control de garantías: ${cantidad(s.egreso)} audiencias atendidas. ${cargaProporcional(s, p)}`,
 			lineaPuntaje(s, d, p, 'Calificación del área de competencia de control de garantías', 45, false, {
 				egreso: 'egreso control de garantías',
+				garantias: true,
 			})
 		);
 		componentes.push({ area: 'el área de control de garantías', valor: s.total });

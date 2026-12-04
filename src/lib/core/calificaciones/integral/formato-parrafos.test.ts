@@ -81,3 +81,22 @@ describe('género en textos escritos sin él', () => {
 		expect(conGenero('del (de la) funcionario (a)', null)).toBe('del (de la) funcionario (a)');
 	});
 });
+
+describe('formas literales del despacho 1', () => {
+	const negrillas = (t: string) =>
+		formatoParrafo(t, true)
+			.partes.filter((p) => p.n)
+			.map((p) => p.t);
+	it('el puntaje de audiencias sin decimales y en mitad del párrafo', () => {
+		expect(
+			negrillas(
+				'-Subfactor Atención de Audiencias Programadas: Audiencias programadas: 133 - con justificación: 7. PUNTAJE DEL SUBFACTOR: Audiencias / audiencias programadas X 5 = 5.'
+			)
+		).toEqual(['-Subfactor Atención de Audiencias Programadas:', 'PUNTAJE DEL SUBFACTOR:', '5']);
+	});
+	it('el subfactor de garantías que empieza con el signo menos', () => {
+		expect(negrillas('− Subfactor Control de Garantías: - Carga control de garantías despacho: 113')[0]).toBe(
+			'− Subfactor Control de Garantías:'
+		);
+	});
+});

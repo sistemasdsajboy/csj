@@ -595,7 +595,7 @@ async function generarCalificacionDespacho(calificacionPeriodo: CalificacionPeri
 		throw new Error(
 			`El juzgado ${despacho.nombre} sigue partido en dos registros por un cambio de código. Del registro ` +
 				`${despacho.codigo} solo queda el traspaso de inventario de ${periodo}; la estadística del año está en el ` +
-				`otro. Unifíquelo en Configuración → Juzgados duplicados y vuelva a generar la calificación.`
+				`otro. Unifíquelo en Configuración, Juzgados duplicados y vuelva a generar la calificación.`
 		);
 	// Sin estadísticas del periodo no hay de dónde sacar el rango de días. Antes
 	// se leía registros[0] a ciegas y reventaba con "Cannot read properties of

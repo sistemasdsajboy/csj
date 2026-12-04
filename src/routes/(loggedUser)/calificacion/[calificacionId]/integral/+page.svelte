@@ -57,7 +57,7 @@
 			publicacionesPuntaje: publicaciones === '' ? null : Number(publicaciones),
 		};
 		return d1
-			? motivacionesPredeterminadasDespacho1({ ...comun, calidadArticulo29: articulo29 })
+			? motivacionesPredeterminadasDespacho1({ ...comun, calidadArticulo29: articulo29, calidadSinCuadroAnexo: data.calidadSinCuadroAnexo })
 			: motivacionesPredeterminadas({
 					...comun,
 					periodo: data.calificacion.periodo,
@@ -78,7 +78,7 @@
 	});
 
 	const campo =
-		'flex w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+		'flex w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 	const urlFormato = `/calificacion/${data.calificacion.id}/integral/formato`;
 	const enRevision = data.calificacion.estado === 'revision';
 </script>
@@ -89,17 +89,21 @@
 
 {#snippet factor(titulo: string, valor: number | null, maximo: number, decimales = true)}
 	<div class="flex flex-col justify-between rounded-lg bg-gray-100 p-3 shadow-sm dark:bg-gray-800">
-		<div class="text-sm text-slate-600 dark:text-slate-300">{titulo} <span class="text-xs">(hasta {maximo})</span></div>
-		<div class="text-center text-2xl font-bold">{valor == null ? '—' : decimales ? cifra(valor) : cantidad(valor)}</div>
+		<div class="text-base text-slate-700 dark:text-slate-300">{titulo} <span class="text-sm">(hasta {maximo})</span></div>
+		{#if valor == null}
+			<div class="text-center text-base font-medium text-slate-500">Sin dato</div>
+		{:else}
+			<div class="text-center text-2xl font-bold">{decimales ? cifra(valor) : cantidad(valor)}</div>
+		{/if}
 	</div>
 {/snippet}
 
 {#snippet firma(titulo: string, valor: string | null, configurado: boolean)}
 	<div class="space-y-1.5">
-		<Label>{titulo}</Label>
-		<div class="h-9 py-2 text-sm">{valor || '—'}</div>
+		<Label class="text-base">{titulo}</Label>
+		<div class="py-2 text-base">{valor || 'Sin dato'}</div>
 		{#if data.seDigita && !configurado}
-			<p class="text-xs text-amber-700 dark:text-amber-300">
+			<p class="text-sm text-amber-700 dark:text-amber-300">
 				Sin configurar{valor ? ': se conserva lo que ya tenía la calificación' : ''}.
 			</p>
 		{/if}
@@ -124,7 +128,7 @@
 			{/if}
 		</div>
 		{#if cambios && data.puedeEditar}
-			<p class="-mt-4 text-right text-xs text-amber-700 dark:text-amber-300">
+			<p class="-mt-4 text-right text-sm text-amber-700 dark:text-amber-300">
 				Hay cambios sin guardar. El Word sale con lo guardado: al descargar, se guardan primero.
 			</p>
 		{/if}
@@ -153,20 +157,20 @@
 				{@render factor('Organización', vivo.factores.organizacion, MAXIMOS.organizacion, false)}
 				{@render factor('Publicaciones', vivo.factores.publicaciones, MAXIMOS.publicaciones, false)}
 				<div class="col-span-2 flex flex-col justify-between rounded-lg bg-sky-50 p-3 shadow-sm dark:bg-sky-950">
-					<div class="text-sm text-slate-600 dark:text-slate-300">Calificación integral (sobre 100)</div>
+					<div class="text-base text-slate-700 dark:text-slate-300">Calificación integral (sobre 100)</div>
 					{#if vivo.resultado.completa}
 						<div class="text-center text-3xl font-bold text-sky-800 dark:text-sky-300">
 							{vivo.resultado.entero} · {vivo.resultado.categoria}
 						</div>
-						<div class="text-center text-xs text-slate-500">Suma sin redondear: {cifra(vivo.resultado.suma)}</div>
+						<div class="text-center text-sm text-slate-600 dark:text-slate-400">Suma sin redondear: {cifra(vivo.resultado.suma)}</div>
 					{:else}
 						<div class="text-center text-lg font-medium text-slate-500">Faltan factores por digitar</div>
 					{/if}
 				</div>
 			</div>
-			<p class="text-xs text-slate-500">
-				La nota se recalcula mientras digita. El documento sale con lo último que se guardó. Art. 22 y 23 del Acuerdo PSAA16-10618: se
-				redondea solo el total; excelente de 85 a 100, buena de 60 a 84, insatisfactoria de 0 a 59.
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				La nota cambia mientras escribe. El Word sale con lo último que se guardó. Solo se redondea el total: excelente de 85 a 100, buena
+				de 60 a 84 e insatisfactoria de 0 a 59 (artículos 22 y 23 del Acuerdo PSAA16-10618).
 			</p>
 		</section>
 
@@ -217,29 +221,29 @@
 				<!-- 1. Información del evaluado -->
 				<section class="space-y-4">
 					<h2 class="text-lg font-bold">1. Información del evaluado</h2>
-					<p class="text-xs text-slate-500">
+					<p class="text-sm text-slate-600 dark:text-slate-400">
 						Nombre, cédula y factor eficiencia salen del sistema y no se editan aquí. Si alguno está mal, se corrige en el sistema y se
 						vuelve a generar la calificación.
 					</p>
 					<div class="grid gap-4 md:grid-cols-3">
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="palabrasApellidos">Nombre registrado: {data.funcionario.nombre}</Label>
+							<Label class="text-base" for="palabrasApellidos">Nombre registrado: {data.funcionario.nombre}</Label>
 							{#if data.opcionesNombre.length > 1}
 								<select
 									id="palabrasApellidos"
 									name="palabrasApellidos"
-									class={`${campo} h-9`}
+									class={`${campo} h-10`}
 									value={String(data.funcionario.palabrasApellidos)}
 								>
 									{#each data.opcionesNombre as o}
 										<option value={String(o.palabrasApellidos)} selected={o.palabrasApellidos === data.funcionario.palabrasApellidos}
-											>Nombres: {o.nombres} — Apellidos: {o.apellidos}</option
+											>Nombres: {o.nombres}. Apellidos: {o.apellidos}</option
 										>
 									{/each}
 								</select>
 								{#if !data.funcionario.nombresGuardados}
-									<p class="text-xs text-amber-700 dark:text-amber-300">
-										Propuesta: las dos últimas palabras como apellidos. Con apellidos compuestos (p. ej. "de la Hoz") elija la forma
+									<p class="text-sm text-amber-700 dark:text-amber-300">
+										Propuesta: las dos últimas palabras como apellidos. Con apellidos compuestos (por ejemplo, "de la Hoz") elija la forma
 										correcta.
 									</p>
 								{/if}
@@ -248,8 +252,8 @@
 							{/if}
 						</div>
 						<div class="space-y-1.5">
-							<Label for="genero">Género (para la redacción)</Label>
-							<select id="genero" name="genero" class={`${campo} h-9`} bind:value={genero}>
+							<Label class="text-base" for="genero">Género (para la redacción)</Label>
+							<select id="genero" name="genero" class={`${campo} h-10`} bind:value={genero}>
 								<option value="" selected={!data.funcionario.genero}>Sin definir: el texto sale con "(a)"</option>
 								<option value="femenino" selected={data.funcionario.genero === 'femenino'}>Femenino: la doctora, identificada</option>
 								<option value="masculino" selected={data.funcionario.genero === 'masculino'}>Masculino: el doctor, identificado</option>
@@ -259,35 +263,43 @@
 
 					<div class="grid gap-4 md:grid-cols-3">
 						<div class="space-y-1.5">
-							<Label for="cargo">Cargo en carrera</Label>
-							<Input id="cargo" name="cargo" value={i?.cargoCarrera?.cargo ?? ''} placeholder="Juez Administrativo" />
+							<Label class="text-base" for="cargo">Cargo en carrera</Label>
+							<Input
+								class="h-10 text-base"
+								id="cargo"
+								name="cargo"
+								value={i?.cargoCarrera?.cargo ?? ''}
+								placeholder="Juez Administrativo"
+							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="municipio">Municipio</Label>
-							<Input id="municipio" name="municipio" value={i?.cargoCarrera?.municipio ?? ''} />
+							<Label class="text-base" for="municipio">Municipio</Label>
+							<Input class="h-10 text-base" id="municipio" name="municipio" value={i?.cargoCarrera?.municipio ?? ''} />
 						</div>
 						<div class="space-y-1.5">
-							<Label for="distrito">Distrito</Label>
-							<Input id="distrito" name="distrito" value={i?.cargoCarrera?.distrito ?? ''} />
+							<Label class="text-base" for="distrito">Distrito</Label>
+							<Input class="h-10 text-base" id="distrito" name="distrito" value={i?.cargoCarrera?.distrito ?? ''} />
 						</div>
 					</div>
 
 					<details class="rounded-md border p-3" open={!!i?.provisionalidad?.length}>
 						<summary class="cursor-pointer text-sm font-medium">Cargos en provisionalidad (si los hay)</summary>
-						<p class="mt-2 text-xs text-slate-500">Sin cargo, la fila no aparece en el formato.</p>
+						<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+							Si no tuvo cargos en provisionalidad, deje estos campos vacíos: las filas del formato quedan en blanco.
+						</p>
 						{#each [1, 2] as n}
 							<div class="mt-3 grid gap-4 md:grid-cols-3">
 								<div class="space-y-1.5">
-									<Label for={`provCargo${n}`}>Cargo {n}</Label>
-									<Input id={`provCargo${n}`} name={`provCargo${n}`} value={prov(n - 1)?.cargo ?? ''} />
+									<Label class="text-base" for={`provCargo${n}`}>Cargo {n}</Label>
+									<Input class="h-10 text-base" id={`provCargo${n}`} name={`provCargo${n}`} value={prov(n - 1)?.cargo ?? ''} />
 								</div>
 								<div class="space-y-1.5">
-									<Label for={`provMunicipio${n}`}>Municipio</Label>
-									<Input id={`provMunicipio${n}`} name={`provMunicipio${n}`} value={prov(n - 1)?.municipio ?? ''} />
+									<Label class="text-base" for={`provMunicipio${n}`}>Municipio</Label>
+									<Input class="h-10 text-base" id={`provMunicipio${n}`} name={`provMunicipio${n}`} value={prov(n - 1)?.municipio ?? ''} />
 								</div>
 								<div class="space-y-1.5">
-									<Label for={`provDistrito${n}`}>Distrito</Label>
-									<Input id={`provDistrito${n}`} name={`provDistrito${n}`} value={prov(n - 1)?.distrito ?? ''} />
+									<Label class="text-base" for={`provDistrito${n}`}>Distrito</Label>
+									<Input class="h-10 text-base" id={`provDistrito${n}`} name={`provDistrito${n}`} value={prov(n - 1)?.distrito ?? ''} />
 								</div>
 							</div>
 						{/each}
@@ -299,9 +311,10 @@
 					<h2 class="text-lg font-bold">2. Periodo y fecha de la calificación</h2>
 					<div class="grid gap-4 md:grid-cols-3">
 						<div class="space-y-1.5">
-							<Label for="periodoDesde">Periodo calificado</Label>
+							<Label class="text-base" for="periodoDesde">Periodo calificado</Label>
 							<div class="grid grid-cols-2 gap-2">
 								<Input
+									class="h-10 text-base"
 									id="periodoDesde"
 									name="periodoDesde"
 									type="date"
@@ -309,6 +322,7 @@
 									value={comoFecha(i?.periodoDesde ?? new Date(Date.UTC(data.calificacion.periodo, 0, 1)))}
 								/>
 								<Input
+									class="h-10 text-base"
 									id="periodoHasta"
 									name="periodoHasta"
 									type="date"
@@ -316,25 +330,25 @@
 									value={comoFecha(i?.periodoHasta ?? new Date(Date.UTC(data.calificacion.periodo, 11, 31)))}
 								/>
 							</div>
-							<p class="text-xs text-slate-500">Desde y hasta. Por defecto, el año completo; se puede ajustar.</p>
+							<p class="text-sm text-slate-600 dark:text-slate-400">Desde y hasta. Por defecto, el año completo; se puede ajustar.</p>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="fechaSala">Fecha de la sala (fecha de la calificación)</Label>
-							<Input id="fechaSala" name="fechaSala" type="date" value={comoFecha(i?.fechaSala)} />
-							<p class="text-xs text-slate-500">
+							<Label class="text-base" for="fechaSala">Fecha de la sala (fecha de la calificación)</Label>
+							<Input class="h-10 text-base" id="fechaSala" name="fechaSala" type="date" value={comoFecha(i?.fechaSala)} />
+							<p class="text-sm text-slate-600 dark:text-slate-400">
 								Se repite sola en la notificación (fecha en que se profirió el acto) y al final ("Aprobada en Sesión del ...").
 							</p>
 						</div>
 						{#if !data.calificacion.despachoSeccionalId}
 							<div class="space-y-1.5">
-								<Label for="despachoSeccionalId">Despacho que califica</Label>
-								<select id="despachoSeccionalId" name="despachoSeccionalId" class={`${campo} h-9`}>
+								<Label class="text-base" for="despachoSeccionalId">Despacho que califica</Label>
+								<select id="despachoSeccionalId" name="despachoSeccionalId" class={`${campo} h-10`}>
 									<option value="">Elegir…</option>
 									{#each data.despachosSeccionales as d}
 										<option value={d.id}>{d.nombre}</option>
 									{/each}
 								</select>
-								<p class="text-xs text-slate-500">
+								<p class="text-sm text-slate-600 dark:text-slate-400">
 									Cada despacho tiene su propia redacción de los textos predeterminados. Al guardar, la página los muestra.
 								</p>
 							</div>
@@ -347,20 +361,32 @@
 					<h2 class="text-lg font-bold">3. Factores</h2>
 
 					<div class="space-y-3">
-						<h3 class="font-semibold">Calidad (hasta 42) — art. 31: suma de los puntajes ÷ número de formularios</h3>
+						<h3 class="text-lg font-semibold">Calidad (hasta 42 puntos)</h3>
+						<p class="text-sm text-slate-600 dark:text-slate-300">
+							Escriba cuántos formularios se evaluaron y la suma de sus puntajes. El sistema divide la suma entre el número de formularios
+							(artículo 31).
+						</p>
 						<div class="grid gap-4 md:grid-cols-3">
 							<div class="space-y-1.5">
-								<Label for="calidadFormularios">Número de formularios</Label>
-								<Input id="calidadFormularios" name="calidadFormularios" type="number" min="1" step="1" bind:value={formularios} />
+								<Label class="text-base" for="calidadFormularios">Número de formularios</Label>
+								<Input
+									class="h-10 text-base"
+									id="calidadFormularios"
+									name="calidadFormularios"
+									type="number"
+									min="1"
+									step="1"
+									bind:value={formularios}
+								/>
 							</div>
 							<div class="space-y-1.5">
-								<Label for="calidadSuma">Suma de los puntajes</Label>
-								<Input id="calidadSuma" name="calidadSuma" type="number" min="0" step="any" bind:value={suma} />
+								<Label class="text-base" for="calidadSuma">Suma de los puntajes</Label>
+								<Input class="h-10 text-base" id="calidadSuma" name="calidadSuma" type="number" min="0" step="any" bind:value={suma} />
 							</div>
 							<div class="space-y-1.5">
-								<Label>Factor calidad</Label>
+								<Label class="text-base">Factor calidad</Label>
 								<div class="h-9 py-2 text-sm font-semibold">
-									{vivo.factores.calidad == null ? '—' : cifra(vivo.factores.calidad)}
+									{vivo.factores.calidad == null ? 'Sin dato' : cifra(vivo.factores.calidad)}
 									{#if vivo.factores.calidad != null && vivo.factores.calidad > MAXIMOS.calidad}
 										<span class="text-rose-700"> (pasa de 42: revise los datos)</span>
 									{/if}
@@ -379,22 +405,22 @@
 					</div>
 
 					<div class="space-y-3">
-						<h3 class="font-semibold">Eficiencia o rendimiento (hasta 45) — sale del sistema</h3>
+						<h3 class="text-lg font-semibold">Eficiencia o rendimiento (hasta 45 puntos)</h3>
 						<div class="text-sm">
-							Factor eficiencia: <span class="font-semibold">{cifra(data.factores.eficiencia)}</span>. La motivación de este factor la arma
-							el sistema con los datos de la calificación.
+							Factor eficiencia: <span class="font-semibold">{cifra(data.factores.eficiencia)}</span>. Sale de la calificación de
+							rendimiento; aquí no se digita.
 						</div>
 						{#if d1 && data.plantillasPorJuzgado.length}
 							<div class="space-y-3">
 								<div class="text-sm font-medium">Especialidad (redacción del texto de eficiencia)</div>
-								<p class="text-xs text-slate-500">
+								<p class="text-sm text-slate-600 dark:text-slate-400">
 									Elija el formato que corresponde al juzgado. El sistema propone el que corresponde a sus datos. Las cifras no cambian,
 									solo la redacción. El texto de eficiencia se actualiza al guardar.
 								</p>
 								{#each data.plantillasPorJuzgado as pj (pj.despachoId)}
 									<div class="grid gap-2 md:grid-cols-3 md:items-center">
-										<Label for={`plantilla_${pj.despachoId}`}>{pj.juzgado}</Label>
-										<select id={`plantilla_${pj.despachoId}`} name={`plantilla_${pj.despachoId}`} class={`${campo} h-9 md:col-span-2`}>
+										<Label class="text-base" for={`plantilla_${pj.despachoId}`}>{pj.juzgado}</Label>
+										<select id={`plantilla_${pj.despachoId}`} name={`plantilla_${pj.despachoId}`} class={`${campo} h-10 md:col-span-2`}>
 											{#each data.opcionesPlantilla as o}
 												<option value={o.valor} selected={o.valor === pj.elegida}
 													>{o.etiqueta}{o.valor === pj.sugerida ? ' (según sus datos)' : ''}</option
@@ -410,7 +436,7 @@
 							{#if data.descuentosPorJuzgado.some((g) => g.descuentos.length)}
 								<div class="space-y-3">
 									<div class="text-sm font-medium">Días descontados en la motivación</div>
-									<p class="text-xs text-slate-500">
+									<p class="text-sm text-slate-600 dark:text-slate-400">
 										Cada novedad completa la frase "Para calcular los días laborados ... se descontaron ...". El sistema propone la
 										descripción y se puede modificar. El número de días sale de la novedad y no cambia aquí: si está mal, corrija la novedad
 										en la calificación.
@@ -446,7 +472,7 @@
 					</div>
 
 					<div class="space-y-3">
-						<h3 class="font-semibold">Organización del trabajo (hasta 12) — art. 47</h3>
+						<h3 class="text-lg font-semibold">Organización del trabajo (hasta 12 puntos)</h3>
 						{#if data.redaccion}
 							<div class="grid gap-4 md:grid-cols-3">
 								{#if d1}
@@ -454,29 +480,39 @@
 									<input type="hidden" name="organizacionFechaVisita" value={fechaVisita} />
 								{:else}
 									<div class="space-y-1.5">
-										<Label for="organizacionFechaVisita">Fecha de la visita</Label>
-										<Input id="organizacionFechaVisita" name="organizacionFechaVisita" type="date" bind:value={fechaVisita} />
+										<Label class="text-base" for="organizacionFechaVisita">Fecha de la visita</Label>
+										<Input
+											class="h-10 text-base"
+											id="organizacionFechaVisita"
+											name="organizacionFechaVisita"
+											type="date"
+											bind:value={fechaVisita}
+										/>
 									</div>
 								{/if}
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="organizacionOpcion">Texto de la motivación (fija el puntaje)</Label>
-									<select id="organizacionOpcion" name="organizacionOpcion" class={`${campo} h-9`} bind:value={opcion}>
+									<Label class="text-base" for="organizacionOpcion">Puntaje de organización del trabajo</Label>
+									<select id="organizacionOpcion" name="organizacionOpcion" class={`${campo} h-10`} bind:value={opcion}>
 										<option value="">Elegir…</option>
 										{#each data.opcionesOrganizacion as o}
 											<option value={o.valor} selected={o.valor === opcion}>{o.etiqueta}</option>
 										{/each}
 									</select>
-									<p class="text-xs text-slate-500">El texto elegido aparece en la sección 4, donde se puede modificar.</p>
+									<p class="text-sm text-slate-600 dark:text-slate-400">
+										El texto que corresponde a este puntaje aparece en la sección 4, donde se puede modificar.
+									</p>
 								</div>
 							</div>
 							{#if !d1 && (opcion === 'sinEscuela' || opcion === 'sinAmbos')}
 								<div class="space-y-1.5">
-									<Label for="oficioEscuela"
-										>{d1
-											? 'Oficio de la Escuela Judicial que citan los textos'
-											: 'Oficio de la Escuela Judicial que citan los textos 3 y 4'}</Label
-									>
-									<Input id="oficioEscuela" name="oficioEscuela" bind:value={oficio} placeholder="EJO26-73 del 21 de enero de 2026" />
+									<Label class="text-base" for="oficioEscuela">Oficio de la Escuela Judicial que cita el texto</Label>
+									<Input
+										class="h-10 text-base"
+										id="oficioEscuela"
+										name="oficioEscuela"
+										bind:value={oficio}
+										placeholder="EJO26-73 del 21 de enero de 2026"
+									/>
 								</div>
 							{:else}
 								<input type="hidden" name="oficioEscuela" value={oficio} />
@@ -487,8 +523,9 @@
 						{#if opcion === 'otro'}
 							<div class="grid gap-4 md:grid-cols-3">
 								<div class="space-y-1.5">
-									<Label for="organizacionPuntaje">Puntaje de organización (0 a 12)</Label>
+									<Label class="text-base" for="organizacionPuntaje">Puntaje de organización (0 a 12)</Label>
 									<Input
+										class="h-10 text-base"
 										id="organizacionPuntaje"
 										name="organizacionPuntaje"
 										type="number"
@@ -499,7 +536,7 @@
 									/>
 								</div>
 								{#if data.redaccion}
-									<p class="self-end text-xs text-slate-500 md:col-span-2">
+									<p class="self-end text-sm text-slate-600 dark:text-slate-400 md:col-span-2">
 										{d1
 											? 'El texto de organización es la frase del formato (sección 4); se puede modificar.'
 											: 'La motivación de este puntaje se escribe en la sección 4, después del párrafo general de organización.'}
@@ -510,14 +547,14 @@
 					</div>
 
 					<div class="space-y-3">
-						<h3 class="font-semibold">Publicaciones (hasta 1)</h3>
+						<h3 class="text-lg font-semibold">Publicaciones (hasta 1 punto)</h3>
 						<div class="grid gap-4 md:grid-cols-3">
 							<div class="space-y-1.5">
-								<Label for="publicacionesPuntaje">Puntaje</Label>
-								<select id="publicacionesPuntaje" name="publicacionesPuntaje" class={`${campo} h-9`} bind:value={publicaciones}>
+								<Label class="text-base" for="publicacionesPuntaje">Puntaje</Label>
+								<select id="publicacionesPuntaje" name="publicacionesPuntaje" class={`${campo} h-10`} bind:value={publicaciones}>
 									<option value="">Elegir…</option>
-									<option value="0" selected={publicaciones === '0'}>0 – no presentó publicaciones</option>
-									<option value="1" selected={publicaciones === '1'}>1 – presentó publicación (se escribe el texto)</option>
+									<option value="0" selected={publicaciones === '0'}>0 puntos: no presentó publicaciones</option>
+									<option value="1" selected={publicaciones === '1'}>1 punto: presentó publicación (escriba el texto abajo)</option>
 								</select>
 							</div>
 						</div>
@@ -553,10 +590,10 @@
 							predeterminada={predeterminadas.organizacion}
 							guardada={i?.organizacionMotivacion}
 							vacio={!d1
-								? 'El texto aparece al digitar la fecha de la visita y elegir el texto de organización del trabajo.'
+								? 'El texto aparece al digitar la fecha de la visita y elegir el puntaje de organización del trabajo.'
 								: opcion === 'otro'
 									? 'Con "Otro", escriba aquí la motivación de organización del trabajo.'
-									: 'El texto aparece al elegir el texto de organización del trabajo.'}
+									: 'El texto aparece al elegir el puntaje de organización del trabajo.'}
 							filas={12}
 							clase={`${campo} py-2 font-serif leading-relaxed`}
 						/>
@@ -581,7 +618,7 @@
 						/>
 					{:else}
 						<div class="space-y-1.5">
-							<Label for="motivacionLibre">Motivación completa</Label>
+							<Label class="text-base" for="motivacionLibre">Motivación completa</Label>
 							<textarea
 								id="motivacionLibre"
 								name="motivacionLibre"
@@ -589,7 +626,7 @@
 								class={`${campo} py-2 font-serif`}
 								value={i?.motivacionLibre ?? ''}
 							></textarea>
-							<p class="text-xs text-slate-500">Un párrafo por bloque: separe los párrafos con una línea en blanco.</p>
+							<p class="text-sm text-slate-600 dark:text-slate-400">Un párrafo por bloque: separe los párrafos con una línea en blanco.</p>
 						</div>
 					{/if}
 					<details class="rounded-md border p-3">
@@ -617,15 +654,21 @@
 							{@render firma('Quien notifica (por correo electrónico)', data.firmas.notifica, data.firmas.notificaConfigurado)}
 						{/if}
 						<div class="space-y-1.5">
-							<Label for="iniciales">Iniciales de quienes proyectaron y revisaron</Label>
-							<Input id="iniciales" name="iniciales" value={i?.iniciales ?? s.iniciales ?? ''} placeholder="CLRA/HEHR/IKBA/" />
+							<Label class="text-base" for="iniciales">Iniciales de quienes proyectaron y revisaron</Label>
+							<Input
+								class="h-10 text-base"
+								id="iniciales"
+								name="iniciales"
+								value={i?.iniciales ?? s.iniciales ?? ''}
+								placeholder="CLRA/HEHR/IKBA/"
+							/>
 						</div>
 					</div>
-					<p class="text-xs text-slate-500">
+					<p class="text-sm text-slate-600 dark:text-slate-400">
 						{#if data.seDigita}
 							El ponente de cada despacho y el presidente se configuran una sola vez en
-							{#if data.esAdmin}<a href="/configuracion/firmas" class="underline">Configuración → Firmas</a>{:else}Configuración → Firmas
-								(administradores){/if}. Al guardar, la calificación toma lo configurado.
+							{#if data.esAdmin}<a href="/configuracion/firmas" class="underline">Configuración, Firmas</a>{:else}Configuración, Firmas (lo
+								hace un administrador){/if}. Al guardar, la calificación toma lo configurado.
 						{:else}
 							Ponente y presidente quedaron como se guardaron en la calificación.
 						{/if}
@@ -633,13 +676,17 @@
 						Sesión del 13 de noviembre de 2026."
 					</p>
 					{#if !i && s.iniciales}
-						<p class="text-xs text-slate-500">Las iniciales vienen de la última calificación del mismo despacho.</p>
+						<p class="text-sm text-slate-600 dark:text-slate-400">Las iniciales vienen de la última calificación del mismo despacho.</p>
 					{/if}
 				</section>
 
 				{#if data.puedeEditar}
-					<div class="flex justify-end gap-2 pb-8">
-						<Button type="submit">{guardando ? 'Guardando…' : 'Guardar'}</Button>
+					<!-- Siempre a la vista, para no tener que bajar hasta el final a guardar. -->
+					<div class="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-3 border-t bg-white/95 px-4 py-3 dark:bg-slate-950/95">
+						{#if cambios}
+							<span class="text-base text-amber-700 dark:text-amber-300">Hay cambios sin guardar</span>
+						{/if}
+						<Button type="submit" size="lg" class="text-base">{guardando ? 'Guardando…' : 'Guardar'}</Button>
 					</div>
 				{/if}
 			</fieldset>

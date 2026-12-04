@@ -187,10 +187,20 @@ function parrafoIntegral(e: EntradaDocumento): string[] {
 	];
 }
 
+/** Despacho 1: si todos sus juzgados son de ejecución de penas, la calidad sale como ese formato. */
+export const soloEjecucionDePenas = (e: Pick<EntradaDocumento, 'eficiencia' | 'integral'>) => {
+	const conDias = e.eficiencia.despachos.filter((d) => d.diasLaborados > 0);
+	return conDias.length > 0 && conDias.every((d) => plantillaDe(d, e.integral?.plantillasEficiencia) === 'ejecucionPenas');
+};
+
 /** Texto predeterminado de cada factor con lo guardado, con la redacción del despacho que califica. */
-export const predeterminadasDe = (e: Pick<EntradaDocumento, 'integral' | 'funcionario' | 'periodo' | 'redaccion'>) =>
+export const predeterminadasDe = (e: Pick<EntradaDocumento, 'integral' | 'funcionario' | 'periodo' | 'redaccion' | 'eficiencia'>) =>
 	e.redaccion === 'despacho1'
-		? motivacionesPredeterminadasDespacho1({ ...(e.integral ?? {}), genero: e.funcionario.genero })
+		? motivacionesPredeterminadasDespacho1({
+				...(e.integral ?? {}),
+				genero: e.funcionario.genero,
+				calidadSinCuadroAnexo: soloEjecucionDePenas(e),
+			})
 		: motivacionesPredeterminadas({ ...(e.integral ?? {}), genero: e.funcionario.genero, periodo: e.periodo });
 
 export type DescuentosDelJuzgado = { juzgado: string; descuentos: DescuentoNovedad[] };
@@ -363,8 +373,8 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 	else if (desde.getUTCFullYear() !== e.periodo || hasta.getUTCFullYear() !== e.periodo)
 		avisos.push(`El periodo calificado se sale del año ${e.periodo}: revise las fechas.`);
 	const firmas = firmasDe(e);
-	if (!firmas.ponente) avisos.push('Falta el ponente del despacho que califica: se configura en Configuración → Firmas.');
-	if (!firmas.presidente) avisos.push('Falta el presidente: se configura en Configuración → Firmas.');
+	if (!firmas.ponente) avisos.push('Falta el ponente del despacho que califica: se configura en Configuración, Firmas.');
+	if (!firmas.presidente) avisos.push('Falta el presidente: se configura en Configuración, Firmas.');
 	// Lo guardado manda en el formato: si la configuración cambió después, hay que guardar de nuevo.
 	const distinto = (guardado: string | null | undefined, configurado: string | null | undefined) =>
 		!!guardado?.trim() && !!configurado?.trim() && guardado.trim() !== configurado.trim();
@@ -375,7 +385,9 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 		);
 	// El despacho 1 notifica por correo: sin quién notifica, esa parte del formato sale en blanco.
 	if (e.redaccion === 'despacho1' && !firmas.notifica)
-		avisos.push('Falta quién notifica por correo (Configuración → Firmas): la notificación del formato sale en blanco.');
+		avisos.push(
+			'Falta quién notifica por correo: se configura en Configuración, Firmas. Mientras tanto, la notificación del formato sale en blanco.'
+		);
 	if (c && (distinto(i?.ponente, c.ponente) || distinto(i?.presidente, c.presidente)))
 		avisos.push(
 			'El ponente o el presidente configurado cambió después de guardar esta calificación: guarde de nuevo para que el formato lo tome.'

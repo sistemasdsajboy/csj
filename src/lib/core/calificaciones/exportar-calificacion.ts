@@ -184,7 +184,7 @@ export function exportarCalificacion(e: EntradaExportacion, generado: Date): Cal
 
 	if (e.traspaso.length)
 		secciones.push({
-			titulo: 'Traspaso por cambio de código — no entra en el cálculo',
+			titulo: 'Traspaso por cambio de código: no entra en el cálculo',
 			nota:
 				`El juzgado cambió de código el ${formatDate(e.traspaso[0].hasta)}. El reporte del código anterior se cerró traspasando su ` +
 				`inventario al nuevo: sale como ingreso negativo y el inventario final queda en cero. Ese mismo inventario vuelve a entrar ` +
