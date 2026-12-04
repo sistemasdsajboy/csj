@@ -234,6 +234,16 @@ const dos = (n: number) => String(n).padStart(2, '0');
 /** En los actos, el día 1 se escribe "primero". */
 const diaEnLetras = (dia: number) => (dia === 1 ? 'primero' : enLetras(dia));
 
+const provisionalidadEnFilas = (cargos: { cargo: string | null; municipio: string | null; distrito: string | null }[]) => {
+	const llenos = cargos.filter((c) => c.cargo?.trim());
+	const fila = (n: number) => ({
+		[`prov${n + 1}Cargo`]: llenos[n]?.cargo?.toUpperCase() ?? '',
+		[`prov${n + 1}Municipio`]: llenos[n]?.municipio?.toUpperCase() ?? '',
+		[`prov${n + 1}Distrito`]: llenos[n]?.distrito?.toUpperCase() ?? '',
+	});
+	return { ...fila(0), ...fila(1) };
+};
+
 /** Contenido de cada marca de la plantilla. */
 export function datosDocumento(e: EntradaDocumento) {
 	const i = e.integral;
@@ -253,13 +263,8 @@ export function datosDocumento(e: EntradaDocumento) {
 		cargo: i?.cargoCarrera?.cargo?.toUpperCase() ?? '',
 		municipio: i?.cargoCarrera?.municipio?.toUpperCase() ?? '',
 		distrito: i?.cargoCarrera?.distrito?.toUpperCase() ?? '',
-		provisionalidad: (i?.provisionalidad ?? [])
-			.filter((c) => c.cargo?.trim())
-			.map((c) => ({
-				cargo: c.cargo!.toUpperCase(),
-				municipio: c.municipio?.toUpperCase() ?? '',
-				distrito: c.distrito?.toUpperCase() ?? '',
-			})),
+		// Las dos filas de provisionalidad del formato van siempre; sin cargo, en blanco.
+		...provisionalidadEnFilas(i?.provisionalidad ?? []),
 
 		desdeDia: dos(desde.getUTCDate()),
 		desdeMes: dos(desde.getUTCMonth() + 1),
@@ -384,16 +389,10 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 	if (d2 && i?.organizacionOpcion && !i.organizacionFechaVisita) avisos.push('Falta la fecha de la visita de organización del trabajo.');
 	if (d2 && (i?.organizacionOpcion === 'sinEscuela' || i?.organizacionOpcion === 'sinAmbos') && !i.oficioEscuela?.trim())
 		avisos.push('Falta el oficio de la Escuela Judicial que citan los textos 3 y 4 de organización.');
-	// Los cuatro textos del despacho 1 citan el oficio.
-	if (d1 && i?.organizacionOpcion && i.organizacionOpcion !== 'otro' && !i.oficioEscuela?.trim())
-		avisos.push('Falta el oficio de la Escuela Judicial que citan los textos de organización del trabajo.');
 	if (!e.redaccion && !i?.motivacionLibre?.trim()) avisos.push('Falta la motivación de la evaluación.');
-	if (e.redaccion && i?.organizacionOpcion === 'otro' && !i.organizacionMotivacion?.texto.trim())
-		avisos.push(
-			d1
-				? 'Eligió "Otro" en organización del trabajo: falta escribir la motivación de ese factor.'
-				: 'Eligió "Otro" en organización del trabajo: falta escribir en el texto de ese factor la motivación del puntaje.'
-		);
+	// Despacho 2: con "Otro" hay que escribir la motivación del puntaje (en el despacho 1 la frase es la misma para todos).
+	if (d2 && i?.organizacionOpcion === 'otro' && !i.organizacionMotivacion?.texto.trim())
+		avisos.push('Eligió "Otro" en organización del trabajo: falta escribir en el texto de ese factor la motivación del puntaje.');
 	if (e.redaccion && i?.publicacionesPuntaje === 1 && !i.publicacionesMotivacion?.texto.trim())
 		avisos.push('Puntaje 1 en publicaciones: falta el texto de la publicación.');
 	if (d1)

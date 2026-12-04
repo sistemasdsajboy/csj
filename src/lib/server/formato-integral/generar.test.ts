@@ -96,9 +96,9 @@ describe('generarFormatoIntegral', () => {
 		});
 	});
 
-	it('sin cargos en provisionalidad la fila desaparece; con un cargo aparece una vez', () => {
+	it('las dos filas de cargo en provisionalidad van siempre, como en el formato; con un cargo, se llena la primera', () => {
 		const sin = textoDelDocx(generarFormatoIntegral(datosDocumento(entrada())));
-		expect(sin).not.toContain('CARGO EN PROVISIONALIDAD');
+		expect(sin.match(/CARGO EN PROVISIONALIDAD/g)).toHaveLength(2);
 		const con = textoDelDocx(
 			generarFormatoIntegral(
 				datosDocumento(
@@ -106,7 +106,7 @@ describe('generarFormatoIntegral', () => {
 				)
 			)
 		);
-		expect(con.match(/CARGO EN PROVISIONALIDAD/g)).toHaveLength(1);
+		expect(con.match(/CARGO EN PROVISIONALIDAD/g)).toHaveLength(2);
 		expect(con).toContain('JUEZ CIVIL');
 	});
 

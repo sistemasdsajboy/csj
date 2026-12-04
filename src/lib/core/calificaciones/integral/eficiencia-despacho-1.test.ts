@@ -185,15 +185,17 @@ describe('eficiencia con la redacción del despacho 1', () => {
 			'Días laborables del Despacho: 228 – Días laborables de la funcionaria: 228 – Días laborados por la funcionaria: 228.'
 		);
 		expect(t).toContain('Capacidad máxima de respuesta: 1359 - Capacidad Máxima proporcional: NA.');
-		expect(t).toContain('Respuesta efectiva demanda de justicia: egreso base calificación: 406 / Carga proporcional: 739 X 40 = 21,98.');
-		expect(t).toContain('(55 + 11 + 0) / 66 X 5 = 5,00.');
+		expect(t).toContain(
+			'Respuesta efectiva demanda de justicia: egreso base calificación: 406 / Carga de la funcionaria: 739 X 40 = 21,98.'
+		);
+		expect(t).toContain('/ audiencias programadas X 5 = 5,00.');
 		expect(t).toContain('RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA Y ATENCIÓN DE AUDIENCIAS PROGRAMADAS: 26,98.');
 		expect(t).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 26,98\.$/);
 		expect(t).not.toContain('SISTEMA ORAL');
 		expect(t).not.toContain('control de garantías');
 	});
 
-	it('promiscuo oral y escrito: tres áreas, artículo 62, y cuatro decimales si con dos no cuadra', () => {
+	it('promiscuo oral y escrito: tres áreas y artículo 62, en dos decimales como el formato', () => {
 		const t = texto([ventaquemada], 38.5654, 'masculino');
 		expect(t).toContain('FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ORAL');
 		expect(t).toContain('FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ESCRITURAL – TUTELAS');
@@ -201,15 +203,15 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain('PUNTAJE CONSOLIDADO FACTOR EFICIENCIA O RENDIMIENTO');
 		expect(t).toContain('ni los del área escritural, las acciones de tutela, los incidentes de desacato y el área de control de garantías');
 		expect(t).toContain('egreso control de garantías: 106 audiencias atendidas');
-		expect(t).toContain('106 / Carga proporcional: 113 X 45 = 42,21.');
+		expect(t).toContain('egreso control de garantías: 106 / Carga del funcionario: 113 X 45 = 42,21.');
 		expect(t).toContain('de los Juzgados Promiscuos Municipales');
 		// Con 28,48 + 45,00 + 42,21 el promedio daría 38,56: se muestran las cifras completas.
 		expect(t).toContain('promedio de las tres áreas');
-		expect(t).toContain('28,4839 + 45,0000 + 42,2124; suman: 115,6963; promedio: 38,57.');
+		expect(t).toContain('28,48 + 45,00 + 42,21: 115,69 - promedio: 38,57.');
 		expect(t).toContain('aplazadas por el funcionario con justificación');
 	});
 
-	it('promiscuo oral: títulos propios, días descontados y el tope explicado', () => {
+	it('promiscuo oral: títulos propios, días descontados y el puntaje con tope, como el formato', () => {
 		const t = texto([motavita], 37.795);
 		expect(t).toContain('SUBFACTOR RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA:');
 		expect(t).toContain('SUBFACTOR CONTROL DE GARANTÍAS:');
@@ -218,7 +220,7 @@ describe('eficiencia con la redacción del despacho 1', () => {
 			'Para calcular los días laborados de la funcionaria se descontó un (1) día de permiso para actividades de la Escuela Judicial Rodrigo Lara Bonilla (del 19/09/2025 al 19/09/2025).'
 		);
 		expect(t).toContain('100 / Carga proporcional: 156,31 X 40 = 25,59.');
-		expect(t).toContain('46 / Carga proporcional: 45,80 X 45 = 45,20; como el egreso supera la carga base, el puntaje es de 45,00');
+		expect(t).toContain('46 / Carga proporcional: 45,80 X 45 = 45,00.');
 		expect(t).toContain('promedio de las dos áreas');
 	});
 
@@ -227,12 +229,15 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain('JUZGADO 001 DE FAMILIA DE CHIQUINQUIRA: Período');
 		expect(t).toContain('JUZGADO 001 PROMISCUO DE FAMILIA DEL CIRCUITO DE GARAGOA: Período');
 		expect(t).not.toContain('JUZGADO 003 CIVIL MUNICIPAL DE TUNJA');
-		expect(t).toContain('134 / Carga proporcional: 98,15 X 45 = 61,44; como el egreso supera la carga base, el puntaje es de 45,00');
+		expect(t).toContain('134 / Carga proporcional: 98,15 X 45 = 45,00.');
 		expect(t).toContain('PONDERACIÓN POR DÍAS LABORADOS');
 		expect(t).toContain('laboró en dos despachos');
 		expect(t).toContain('(37,83 × 134 + 28,48 × 93) / 227 = 34,00.');
-		// Familia no tiene control de garantías: no se menciona.
-		expect(t).not.toContain('control de garantías');
+		// Su formato de familia menciona el área de control de garantías, y así queda.
+		expect(t).toContain(
+			'así como el área de control de garantías que se califica aparte conforme a lo establecido en los artículos 62 y 104'
+		);
+		expect(t).toContain('28,48 × 93');
 		expect(t).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 34,00\.$/);
 	});
 
@@ -242,7 +247,7 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain(
 			'Factor eficiencia o rendimiento para control de garantías: egreso base calificación: 275 / Carga del funcionario: 275 X 45 = 45,00.'
 		);
-		expect(t).toContain('171 / Carga del funcionario: 171 X 45 = 45,00.');
+		expect(t).toContain('171 / carga base para la calificación del funcionario: 171 X 45 = 45,00.');
 		expect(t).toContain('= 90,00. Promedio: 45,00.');
 		expect(t).toContain('(45,00 × 195 + 32,77 × 17) / 212 = 44,02.');
 		const bloqueGarantias = t.split('JUZGADO 004')[0];
@@ -250,11 +255,11 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(bloqueGarantias).not.toContain('Audiencias programadas');
 	});
 
-	it('ejecución de penas: actuaciones y tutelas, y el tope', () => {
+	it('ejecución de penas: actuaciones y tutelas, y el puntaje con tope', () => {
 		const t = texto([ejecucion], 45);
 		expect(t).toContain('Carga total del despacho: 1699 actuaciones y tutelas');
 		expect(t).toContain('Egreso base para calificación: 51 actuaciones y acciones de tutela.');
-		expect(t).toContain('51 / Carga proporcional: 48,74 X 45 = 47,09; como el egreso supera la carga base, el puntaje es de 45,00');
+		expect(t).toContain('51 / Carga proporcional: 48,74 X 45 = 45,00.');
 		expect(t).toContain('Días laborados por la funcionaria: 7.');
 		expect(t).toContain('Capacidad máxima de respuesta: 4336 - Capacidad Máxima proporcional: NA.');
 	});
@@ -268,31 +273,32 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(elegida).toContain('promedio: 38,57.');
 	});
 
-	it('la carga proporcional dice con qué carga se calcula (la total del despacho)', () => {
+	it('la carga proporcional, con las palabras de su formato', () => {
 		const t = texto([familia], 37.8328);
 		expect(t).toContain('Carga total del despacho: 297 procesos');
-		expect(t).toContain('174,55 – (carga total del despacho / días laborables del despacho x días laborados por la funcionaria)');
-		expect(t).not.toContain('(carga base de calificación /');
+		expect(t).toContain('174,55 – (carga base de calificación / días laborables del despacho x días laborados por la funcionaria)');
 	});
 
 	it('si la carga supera la capacidad máxima, se califica sobre la capacidad proporcional', () => {
 		const sobreCapacidad = { ...civil, capacidad: 500, oral: sub(739, 739, 739, 406, 32.48), oralMasAudiencias: 37.48, total: 37.48 };
 		const t = texto([sobreCapacidad], 37.48);
 		expect(t).toContain('Capacidad máxima de respuesta: 500 - Capacidad Máxima proporcional: 500,00.');
-		expect(t).toContain(
-			'egreso base calificación: 406 / Capacidad máxima proporcional: 500 X 40 = 32,48; como la carga supera la capacidad máxima'
-		);
-		expect(t).toContain('literal b del artículo 39');
+		expect(t).toContain('egreso base calificación: 406 / Capacidad máxima proporcional: 500 X 40 = 32,48.');
 		const conEgresoMayor = { ...sobreCapacidad, oral: sub(739, 739, 739, 600, 40), oralMasAudiencias: 45, total: 45 };
-		expect(texto([conEgresoMayor], 45)).toContain(
-			'600 / Capacidad máxima proporcional: 500 X 40 = 48,00; como el egreso supera la capacidad máxima de respuesta, el puntaje es de 40,00, conforme al literal a'
-		);
+		expect(texto([conEgresoMayor], 45)).toContain('600 / Capacidad máxima proporcional: 500 X 40 = 40,00.');
 	});
 
 	it('sin audiencias programadas, el subfactor queda en cero y lo dice', () => {
 		const t = texto([{ ...civil, audiencias: null, oralMasAudiencias: 21.9756, total: 21.9756 }], 21.9756);
 		expect(t).toContain('no se registraron audiencias programadas en el período; el puntaje del subfactor es de 0,00.');
 		expect(t).toContain('ATENCIÓN DE AUDIENCIAS PROGRAMADAS: 21,98.');
+	});
+
+	it('no lleva nada de la redacción del despacho 2', () => {
+		const t = texto([ventaquemada, motavita, familia, garagoa, garantias, penalCircuito, ejecucion, civil], 40);
+		expect(t).not.toMatch(/parágrafo 2|literal [ab] del artículo 39|como el egreso supera/);
+		expect(t).not.toMatch(/\(\d+ \+ \d+ \+ \d+\) \/ \d+ X 5/);
+		expect(t).not.toMatch(/\d,\d{3,}/);
 	});
 
 	it('nada queda sin llenar ni con decimales de más', () => {

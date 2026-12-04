@@ -1,6 +1,6 @@
 import type { Genero } from '@prisma/client';
 import { baseDelSubfactor, verboDescuento, type DespachoEficiencia, type SubfactorEficiencia } from './motivacion-eficiencia';
-import { cantidad, cifra, cifraAMano, enLetras, fechaCorta, palabras, type Palabras } from './redaccion';
+import { cantidad, cifra, enLetras, fechaCorta, palabras, type Palabras } from './redaccion';
 
 /**
  * Motivación del factor eficiencia o rendimiento con la redacción del despacho 1:
@@ -11,9 +11,9 @@ import { cantidad, cifra, cifraAMano, enLetras, fechaCorta, palabras, type Palab
  *
  * Qué subfactores aparecen lo deciden los datos, para que el texto siempre
  * explique el puntaje; la especialidad elegida decide cómo se redactan.
- * Respecto de los formatos originales: el tope de 40 o 45 se explica cuando el
- * egreso supera la carga, se muestran cuatro decimales cuando con dos la cuenta
- * no cuadra, y el área de control de garantías solo se menciona si el juzgado la tiene.
+ * Sigue al pie de la letra cada formato de la consejera (no la redacción del despacho 2),
+ * incluidas sus diferencias entre formatos. Lo único que los formatos no traen: con varios
+ * juzgados, un bloque por juzgado y la ponderación por días.
  */
 
 export const PLANTILLAS_DESPACHO_1 = {
@@ -55,68 +55,46 @@ const lista = (partes: string[]) =>
 	partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
 const redondo = (n: number, dec = 2) => Math.round(n * 10 ** dec) / 10 ** dec;
 
-/**
- * Sumandos, suma y resultado de un promedio. Con los sumandos redondeados a dos
- * decimales, rehacer la cuenta a mano puede dar una centésima distinta del
- * resultado (que se calcula con las cifras completas); en ese caso se muestran
- * con cuatro. La suma es siempre la de los sumandos tal como se muestran.
- */
+/** Sumandos, suma y resultado de un promedio, en dos decimales como en los formatos del despacho. */
 function promedioMostrado(valores: number[], resultado: number) {
-	const con = (dec: number) => {
-		const partes = valores.map((v) => redondo(v, dec));
-		const suma = partes.reduce((a, b) => a + b, 0);
-		return {
-			partes: partes.map((v) => cifra(v, dec)),
-			suma: cifra(suma, dec),
-			cuadra: cifraAMano(suma / valores.length) === cifra(resultado),
-		};
-	};
-	const dos = con(2);
-	const m = dos.cuadra ? dos : con(4);
-	return { partes: m.partes, suma: m.suma, resultado: cifra(resultado) };
+	const partes = valores.map((v) => redondo(v));
+	return { partes: partes.map((v) => cifra(v)), suma: cifra(partes.reduce((a, b) => a + b, 0)), resultado: cifra(resultado) };
 }
 
 /**
- * "Carga proporcional al tiempo laborado por la funcionaria: 156,31 – (carga total del despacho / ...)".
- * Se calcula con la carga que el texto llama "Carga total del despacho" (la carga base del
- * despacho en el sistema); los formatos originales decían "carga base de calificación" en casi
- * todos los párrafos y con esa cifra la cuenta no da.
+ * "Carga proporcional al tiempo laborado por la funcionaria: 156,31 – (carga base de calificación / ...)",
+ * como sus formatos; el de tutelas de garantías dice "carga total del despacho".
  */
-const cargaProporcional = (s: SubfactorEficiencia, p: Palabras) =>
-	`Carga proporcional al tiempo laborado por ${p.el} ${p.funcionario}: ${cantidad(s.cargaProporcional)} – (carga total del despacho / días ` +
+const cargaProporcional = (s: SubfactorEficiencia, p: Palabras, que = 'carga base de calificación') =>
+	`Carga proporcional al tiempo laborado por ${p.el} ${p.funcionario}: ${cantidad(s.cargaProporcional)} – (${que} / días ` +
 	`laborables del despacho x días laborados por ${p.el} ${p.funcionario}).`;
 
 /**
- * La línea del puntaje: "<prefijo>: egreso base calificación: 100 / Carga proporcional: 156,31 X 40 = 25,59."
- * Con la base con que calificó el sistema (`baseDelSubfactor`), y el tope explicado.
+ * La línea del puntaje, como en los formatos del despacho: "<prefijo>: egreso base calificación:
+ * 100 / Carga proporcional: 156,31 X 40 = 25,59." Con la base con que calificó el sistema
+ * (`baseDelSubfactor`); el resultado es el puntaje del subfactor (si el egreso supera la carga, el máximo).
  */
-function lineaPuntaje(s: SubfactorEficiencia, d: DespachoEficiencia, p: Palabras, prefijo: string, maximo: 40 | 45, conCapacidad: boolean) {
+function lineaPuntaje(
+	s: SubfactorEficiencia,
+	d: DespachoEficiencia,
+	p: Palabras,
+	prefijo: string,
+	maximo: 40 | 45,
+	conCapacidad: boolean,
+	o: { egreso?: string; cargaFuncionario?: string } = {}
+) {
 	const base = baseDelSubfactor(s, d, conCapacidad);
 	if (base.valor <= 0) return `${prefijo}: como la carga base para la calificación es de cero, el puntaje del subfactor es de ${cifra(0)}.`;
+	// Sus formatos dicen "Carga del funcionario" cuando la base es la carga del funcionario (o es igual a la proporcional).
+	const delFuncionario = base.tipo === 'funcionario' || base.valor === s.cargaFuncionario;
 	const etiqueta =
 		base.tipo === 'capacidad'
 			? 'Capacidad máxima proporcional'
-			: base.tipo === 'funcionario'
-				? `Carga ${p.del} ${p.funcionario}`
+			: delFuncionario
+				? (o.cargaFuncionario ?? `Carga ${p.del} ${p.funcionario}`)
 				: 'Carga proporcional';
-	// Lo que da la cuenta rehecha a mano con la base tal como se muestra (dos decimales).
-	const aManoConDos = cifraAMano((s.egreso / redondo(base.valor)) * maximo);
-	const crudo = (s.egreso / base.valor) * maximo;
-	// Con tope el puntaje es el máximo: la cuenta se muestra con la base en dos decimales, tal como se rehace a mano.
-	const conTope = crudo > maximo + 1e-9;
-	const valor = conTope || Number.isInteger(base.valor) || aManoConDos === cifra(crudo) ? cantidad(base.valor) : cifra(base.valor, 4);
-	const cuenta = `${prefijo}: egreso base calificación: ${cantidad(s.egreso)} / ${etiqueta}: ${valor} X ${maximo}`;
-	if (conTope)
-		return (
-			`${cuenta} = ${aManoConDos}; como el egreso supera la ${base.tipo === 'capacidad' ? 'capacidad máxima de respuesta' : 'carga base'}, ` +
-			`el puntaje es de ${cifra(maximo)}, conforme al ${base.tipo === 'capacidad' ? 'literal a' : 'parágrafo 2.º'} del artículo 39 del Acuerdo PSAA16-10618.`
-		);
-	if (base.tipo === 'capacidad')
-		return (
-			`${cuenta} = ${cifra(crudo)}; como la carga supera la capacidad máxima de respuesta, se califica sobre la capacidad máxima ` +
-			`proporcional al tiempo laborado, conforme al literal b del artículo 39 del Acuerdo PSAA16-10618.`
-		);
-	return `${cuenta} = ${cifra(crudo)}.`;
+	const puntaje = Math.min((s.egreso / base.valor) * maximo, maximo);
+	return `${prefijo}: ${o.egreso ?? 'egreso base calificación'}: ${cantidad(s.egreso)} / ${etiqueta}: ${cantidad(base.valor)} X ${maximo} = ${cifra(puntaje)}.`;
 }
 
 function parrafosAudiencias(d: DespachoEficiencia, p: Palabras): string[] {
@@ -133,8 +111,7 @@ function parrafosAudiencias(d: DespachoEficiencia, p: Palabras): string[] {
 				`${a.atendidas} - audiencias aplazadas por causas ajenas ${p.al} ${p.funcionario}: ${a.ajenas} - audiencias aplazadas por causa ` +
 				`${p.del} ${p.funcionario} con justificación: ${a.justificadas}.`,
 			`PUNTAJE DEL SUBFACTOR: Audiencias efectivamente realizadas + aplazadas por causa no imputable ${p.al} ${p.funcionario} + aplazadas ` +
-				`por ${p.el} ${p.funcionario} con justificación / audiencias programadas X 5 = (${a.atendidas} + ${a.ajenas} + ${a.justificadas}) / ` +
-				`${a.programadas} X 5 = ${cifra(puntaje)}.`
+				`por ${p.el} ${p.funcionario} con justificación / audiencias programadas X 5 = ${cifra(puntaje)}.`
 		);
 	out.push(
 		`Total subfactores RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA Y ATENCIÓN DE AUDIENCIAS PROGRAMADAS: ${cifra(d.oralMasAudiencias)}.`
@@ -193,14 +170,15 @@ function bloquesGarantias(d: DespachoEficiencia, p: Palabras): { parrafos: strin
 			`- Factor eficiencia o rendimiento tutelas e incidentes de desacato y acciones constitucionales: Carga total del despacho: ` +
 				`${cantidad(s.cargaDespacho)} - Carga base para calificación ${p.del} ${p.funcionario}: ${cantidad(s.cargaFuncionario)} - sin contar ` +
 				`las acciones de tutela y los incidentes de desacato que al finalizar el período estaban dentro de los términos para ser fallados; ` +
-				`Egreso base para calificación: ${cantidad(s.egreso)} acciones e incidentes. ${cargaProporcional(s, p)}`,
+				`Egreso base para calificación: ${cantidad(s.egreso)} acciones e incidentes. ${cargaProporcional(s, p, 'carga total del despacho')}`,
 			lineaPuntaje(
 				s,
 				d,
 				p,
 				'Factor eficiencia o rendimiento para tutelas, incidentes de desacato y acciones constitucionales',
 				d.esGarantias ? 45 : 40,
-				true
+				true,
+				{ cargaFuncionario: `carga base para la calificación ${p.del} ${p.funcionario}` }
 			)
 		);
 		if (!d.esGarantias) parrafos.push(...parrafosAudiencias(d, p));
@@ -230,16 +208,20 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 
 	if (tieneDatos(d.oral)) {
 		const s = d.oral;
-		const excluye = conEscrito
-			? `sin contar las demandas ingresadas durante el último trimestre, ni los del área escritural, las acciones de tutela${
-					conGarantias ? ', los incidentes de desacato y el área de control de garantías' : ' y los incidentes de desacato'
-				}, que se califican aparte conforme a lo establecido en los artículos 62 y 104 del Acuerdo PSAA16-10618`
-			: `sin contar las demandas ingresadas durante el último trimestre, ni las acciones de tutela y los incidentes de desacato, que al ` +
-				`finalizar el período estén dentro de los términos para ser fallados${
-					conGarantias
-						? ' y el área de control de garantías que se califica aparte conforme a lo establecido en el artículo 62 del Acuerdo PSAA16-10618'
-						: ''
-				}`;
+		// La exclusión, tal como la escribe cada formato.
+		const ultimoTrimestre = 'sin contar las demandas ingresadas durante el último trimestre';
+		const enTermino = 'que al finalizar el período estén dentro de los términos para ser fallados';
+		const excluye =
+			t === 'oralEscrito' || (t === 'oral' && conEscrito)
+				? `${ultimoTrimestre}, los procesos del área escritural y las tutelas, así como el área de control de garantías que se califica ` +
+					'aparte conforme a lo establecido en los artículos 62 y 104 del Acuerdo PSAA16-10618'
+				: t === 'promiscuoOralEscrito' || (t === 'promiscuoOral' && conEscrito)
+					? `${ultimoTrimestre}, ni los del área escritural, las acciones de tutela, los incidentes de desacato y el área de control de ` +
+						'garantías que se califica aparte conforme a lo establecido en los artículos 62 y 104 del Acuerdo PSAA16-10618'
+					: t === 'promiscuoOral'
+						? `${ultimoTrimestre}, ni las acciones de tutela y los incidentes de desacato, ${enTermino} y el área de control de garantías ` +
+							'que se califica aparte conforme a lo establecido en el artículo 62 del Acuerdo PSAA16-10618'
+						: `${ultimoTrimestre}, ni las acciones de tutela y los incidentes de desacato, ${enTermino}`;
 		const datos =
 			`Carga total del despacho: ${cantidad(s.cargaDespacho)} procesos - Carga base para calificación ${p.del} ${p.funcionario}: ` +
 			`${cantidad(s.cargaFuncionario)} procesos – ${excluye}; Egreso base para calificación: ${cantidad(s.egreso)} procesos − contabilizado ` +
@@ -266,11 +248,8 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 			`- Subfactor Respuesta Efectiva a la demanda de justicia: Carga total del despacho: ${cantidad(s.cargaDespacho)} procesos - Carga ` +
 				`base para calificación ${p.del} ${p.funcionario}: ${cantidad(s.cargaFuncionario)} procesos – sin contar las demandas ingresadas ` +
 				`durante el último trimestre, las acciones de tutela y los incidentes de desacato que al finalizar el período estén dentro de los ` +
-				`términos para ser fallados${
-					conGarantias
-						? ' y el área de control de garantías que se califica aparte conforme a lo establecido en el artículo 62 del Acuerdo PSAA16-10618'
-						: ''
-				}; Egreso base para calificación: ${cantidad(s.egreso)} procesos − contabilizado doble el egreso por conciliación−. ${cargaProporcional(s, p)}`,
+				`términos para ser fallados y el área de control de garantías que se califica aparte conforme a lo establecido en el artículo ` +
+				`62 del Acuerdo PSAA16-10618; Egreso base para calificación: ${cantidad(s.egreso)} procesos − contabilizado doble el egreso por conciliación−. ${cargaProporcional(s, p)}`,
 			lineaPuntaje(s, d, p, 'Respuesta efectiva demanda de justicia', 45, false)
 		);
 		if (varios) parrafos.push(`TOTAL FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ESCRITURAL: ${cifra(s.total)}.`);
@@ -285,7 +264,9 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 			`${promiscuoOral ? '' : '- Subfactor Control de Garantías: '}Carga control de garantías despacho: ${cantidad(s.cargaDespacho)} – Carga ` +
 				`control de garantías ${p.funcionario}: ${cantidad(s.cargaFuncionario)} - Inventario inicial más las solicitudes de audiencias ` +
 				`ingresadas durante el período; egreso control de garantías: ${cantidad(s.egreso)} audiencias atendidas. ${cargaProporcional(s, p)}`,
-			lineaPuntaje(s, d, p, 'Calificación del área de competencia de control de garantías', 45, false)
+			lineaPuntaje(s, d, p, 'Calificación del área de competencia de control de garantías', 45, false, {
+				egreso: 'egreso control de garantías',
+			})
 		);
 		componentes.push({ area: 'el área de control de garantías', valor: s.total });
 	}
@@ -307,16 +288,33 @@ function parrafosPromedio(d: DespachoEficiencia, t: PlantillaDespacho1, componen
 		];
 	const promiscuo = t === 'promiscuoOral' || t === 'promiscuoOralEscrito';
 	const juzgados = promiscuo ? `Juzgados Promiscuos ${d.categoria === 'Circuito' ? 'del Circuito' : 'Municipales'}` : 'Juzgados';
+	// La cuenta, escrita como en cada formato.
+	const sumandos = m.partes.join(' + ');
+	const cuenta =
+		t === 'promiscuoOral'
+			? `${sumandos}; suman: ${m.suma}; promedio: ${m.resultado}.`
+			: t === 'promiscuoOralEscrito'
+				? `${sumandos}: ${m.suma} - promedio: ${m.resultado}.`
+				: `${sumandos} = ${m.suma}, promedio: ${m.resultado}.`;
 	const titulo =
 		t === 'promiscuoOral' ? ['PONDERACIÓN'] : t === 'promiscuoOralEscrito' ? ['PUNTAJE CONSOLIDADO FACTOR EFICIENCIA O RENDIMIENTO'] : [];
 	return [
 		...titulo,
-		`Conforme con lo establecido en el artículo 62 del Acuerdo PSAA16-10618, para la evaluación integral de los ${juzgados}, se toma la ` +
+		`Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los ${juzgados}, se toma la ` +
 			`ponderación de los indicadores que para cada uno de los procedimientos de su competencia allí se establecen, lo cual, en este caso ` +
-			`corresponde al promedio de las ${enLetras(con.length)} áreas ${lista(con.map((c) => c.area))}: ${m.partes.join(' + ')}; suman: ` +
-			`${m.suma}; promedio: ${m.resultado}.`,
+			`corresponde al promedio de las ${enLetras(con.length)} áreas ${lista(con.map((c) => c.area))}: ${cuenta}`,
 	];
 }
+
+/** Cada formato lo escribe a su manera. */
+const SE_REALIZO: Record<PlantillaDespacho1, string> = {
+	ejecucionPenas: 'se realiza con',
+	garantias: 'se realiza con',
+	oral: 'se realizó con',
+	oralEscrito: 'se realizó con base en',
+	promiscuoOral: 'se realizó con',
+	promiscuoOralEscrito: 'se realiza con',
+};
 
 function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1): string[] {
 	const out: string[] = [`${d.nombre}: Período ${fechaCorta(d.desde)} - ${fechaCorta(d.hasta)}`];
@@ -333,8 +331,8 @@ function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespac
 				}.`;
 	out.push(
 		`Días laborables del Despacho: ${d.diasHabilesDespacho} – Días laborables ${p.del} ${p.funcionario}: ${d.diasLaborables} – Días ` +
-			`laborados por ${p.el} ${p.funcionario}: ${d.diasLaborados}.${descuento} La calificación del factor eficiencia o rendimiento se ` +
-			`realizó con la información reportada por ${p.el} ${p.funcionario} en los formularios de estadística SIERJU, atendiendo las ` +
+			`laborados por ${p.el} ${p.funcionario}: ${d.diasLaborados}.${descuento} La calificación del factor eficiencia o rendimiento ` +
+			`${SE_REALIZO[t]} la información reportada por ${p.el} ${p.funcionario} en los formularios de estadística SIERJU, atendiendo las ` +
 			`variables señaladas en el Acuerdo PSAA16-10618 para establecer la carga y egreso base para la determinación del puntaje.${capacidad}`
 	);
 	const { parrafos, componentes } =
@@ -367,12 +365,11 @@ export function motivacionEficienciaDespacho1(d: {
 	}
 	if (varios) {
 		const dias = despachos.reduce((s, x) => s + x.diasLaborados, 0);
-		const cuadra = cifraAMano(despachos.reduce((s, x) => s + redondo(x.total) * x.diasLaborados, 0) / dias) === cifra(d.ponderada);
 		out.push(
 			'PONDERACIÓN POR DÍAS LABORADOS',
 			`Como ${p.el} ${p.funcionario} laboró en ${enLetras(despachos.length)} despachos durante el período, el factor eficiencia o ` +
 				`rendimiento corresponde al promedio ponderado por los días laborados en cada uno: (` +
-				despachos.map((x) => `${cifra(x.total, cuadra ? 2 : 4)} × ${x.diasLaborados}`).join(' + ') +
+				despachos.map((x) => `${cifra(x.total)} × ${x.diasLaborados}`).join(' + ') +
 				`) / ${dias} = ${cifra(d.ponderada)}.`
 		);
 	}

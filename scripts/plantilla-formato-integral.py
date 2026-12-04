@@ -168,11 +168,12 @@ def main(origen):
     poner(t_info, 4, 4, '{cargo}')
     poner(t_info, 4, 11, '{municipio}')
     poner(t_info, 4, 15, '{distrito}')
-    # Una sola fila de provisionalidad que se repite por cada cargo; sin cargos desaparece.
-    poner(t_info, 6, 4, '{#provisionalidad}{cargo}')
-    poner(t_info, 6, 11, '{municipio}')
-    poner(t_info, 6, 15, '{distrito}{/provisionalidad}')
-    quitar_filas(t_info, [7])
+    # Las dos filas de cargo en provisionalidad quedan siempre, como en el formato oficial:
+    # llenas con los cargos digitados o en blanco.
+    for fila, n in [(6, 1), (7, 2)]:
+        poner(t_info, fila, 4, '{prov%dCargo}' % n)
+        poner(t_info, fila, 11, '{prov%dMunicipio}' % n)
+        poner(t_info, fila, 15, '{prov%dDistrito}' % n)
 
     # 2. Período y fecha de la calificación (fecha de la sala).
     for indice, marca in [(4, 'desdeDia'), (6, 'desdeMes'), (8, 'desdeAnio'), (15, 'hastaDia'), (17, 'hastaMes'), (19, 'hastaAnio')]:
