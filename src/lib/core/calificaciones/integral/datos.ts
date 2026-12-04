@@ -2,6 +2,7 @@ import { db } from '$lib/server/db-client';
 import { normalizarNombre } from '$lib/utils/normalizar-nombre';
 import type { Funcionario, Genero, NovedadFuncionario, RegistroCalificacion } from '@prisma/client';
 import { descartarAsientosDeCierre } from '../asiento-de-cierre';
+import { CATEGORIAS_TUTELAS, esCategoria } from '../categorias';
 import { esDespachoDeGarantias } from '../generar-calificacion';
 import { fraseDeDescuentos, type DescuentoNovedad, type DespachoEficiencia, type SubfactorEficiencia } from './motivacion-eficiencia';
 import { fechaCorta } from './redaccion';
@@ -87,13 +88,24 @@ export function cedulaReal(f: Pick<Funcionario, 'documento' | 'nombre'>, otros: 
 	return titular ? titular.documento : f.documento;
 }
 
-type Fila = Pick<RegistroCalificacion, 'clase' | 'egresoEfectivo' | 'conciliaciones'>;
+type Fila = Pick<RegistroCalificacion, 'clase' | 'categoria' | 'egresoEfectivo' | 'conciliaciones'>;
+
+/**
+ * Las tutelas se reconocen por su categoría, como lo hace el cálculo. La clase
+ * guardada no basta: al volver a cargar un consolidado las filas de tutelas
+ * llegan como oral y solo pasan a tutelas cuando se regenera una calificación
+ * del despacho. Leyendo la clase, el Word decía "0 de acciones de tutela".
+ */
+const claseDe = (r: Fila) => (esCategoria(r.categoria, CATEGORIAS_TUTELAS) ? 'tutelas' : r.clase);
 const suma = (filas: Fila[], clase: string, campo: 'egresoEfectivo' | 'conciliaciones') =>
-	filas.filter((r) => r.clase === clase).reduce((s, r) => s + r[campo], 0);
+	filas.filter((r) => claseDe(r) === clase).reduce((s, r) => s + r[campo], 0);
 
 /** Desglose del egreso de un subfactor; null si no cuadra con el egreso guardado. */
-function desglose(egreso: number, principal: number, tutelas: number, conciliaciones: number): SubfactorEficiencia['desglose'] {
-	return Math.abs(principal + tutelas + conciliaciones - egreso) < 1e-6 ? { principal, tutelas, conciliaciones } : null;
+export function desgloseEgreso(filas: Fila[], egreso: number, principal: string, conTutelas: boolean): SubfactorEficiencia['desglose'] {
+	const propio = suma(filas, principal, 'egresoEfectivo');
+	const tutelas = conTutelas ? suma(filas, 'tutelas', 'egresoEfectivo') : 0;
+	const conciliaciones = suma(filas, principal, 'conciliaciones') + (conTutelas ? suma(filas, 'tutelas', 'conciliaciones') : 0);
+	return Math.abs(propio + tutelas + conciliaciones - egreso) < 1e-6 ? { principal: propio, tutelas, conciliaciones } : null;
 }
 
 export async function datosDelFuncionario(funcionarioId: string) {
@@ -143,15 +155,13 @@ export async function datosEficiencia(calificacionId: string) {
 		const subfactor = (nombre: string, principal: string, conTutelas: boolean): SubfactorEficiencia | null => {
 			const s = sub(nombre);
 			if (!s) return null;
-			const tutelas = conTutelas ? suma(propias, 'tutelas', 'egresoEfectivo') : 0;
-			const conc = suma(propias, principal, 'conciliaciones') + (conTutelas ? suma(propias, 'tutelas', 'conciliaciones') : 0);
 			return {
 				cargaDespacho: s.cargaBaseCalificacionDespacho,
 				cargaFuncionario: s.cargaBaseCalificacionFuncionario,
 				cargaProporcional: s.cargaProporcional,
 				egreso: s.egresoFuncionario,
 				total: s.totalSubfactor,
-				desglose: desglose(s.egresoFuncionario, suma(propias, principal, 'egresoEfectivo'), tutelas, conc),
+				desglose: desgloseEgreso(propias, s.egresoFuncionario, principal, conTutelas),
 			};
 		};
 		const novedades = await db.novedadFuncionario.findMany({
