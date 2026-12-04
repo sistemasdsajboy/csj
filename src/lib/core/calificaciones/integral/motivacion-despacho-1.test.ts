@@ -10,8 +10,6 @@ import {
 } from './motivacion-despacho-1';
 import type { DespachoEficiencia } from './motivacion-eficiencia';
 
-const OFICIO = 'EJO26-73 de 2026';
-
 describe('calidad (despacho 1)', () => {
 	it('con el número de formularios, sin el párrafo del artículo 29', () => {
 		const t = motivacionCalidadDespacho1({ genero: 'femenino', formularios: 33, articulo29: false });
@@ -36,41 +34,18 @@ describe('calidad (despacho 1)', () => {
 });
 
 describe('organización del trabajo (despacho 1)', () => {
-	const opciones: OpcionOrganizacion[] = ['completo', 'sinArl', 'sinEscuela', 'sinAmbos'];
+	const FRASE =
+		'La motivación de la calificación del factor organización del trabajo se encuentra en el formulario diligenciado por ' +
+		'este Consejo Seccional con base en la visita practicada, el cual hace parte integrante de este acto administrativo.';
 
-	it('los cuatro textos: género ajustado, oficio digitado y sin campos sin llenar', () => {
-		for (const opcion of opciones) {
-			const fem = motivacionOrganizacionDespacho1({ genero: 'femenino', opcion, oficioEscuela: OFICIO })!.join(' ');
-			const masc = motivacionOrganizacionDespacho1({ genero: 'masculino', opcion, oficioEscuela: OFICIO })!.join(' ');
-			expect(fem).toContain(OFICIO);
-			expect(fem).not.toMatch(/«|»|GENERO|EJO25-69/);
-			expect(fem).toContain('La funcionaria mantuvo la custodia');
-			expect(masc).toContain('El funcionario mantuvo la custodia');
-			expect(masc).not.toMatch(/\bla funcionaria\b/i);
-		}
+	it('la frase de sus formatos, la misma para cualquier puntaje (también "Otro")', () => {
+		for (const opcion of ['completo', 'sinArl', 'sinEscuela', 'sinAmbos', 'otro'] as OpcionOrganizacion[])
+			expect(motivacionOrganizacionDespacho1({ opcion })).toEqual([FRASE]);
 	});
 
-	it('cada texto dice lo que corresponde a su puntaje', () => {
-		const t = (opcion: OpcionOrganizacion) =>
-			motivacionOrganizacionDespacho1({ genero: 'femenino', opcion, oficioEscuela: OFICIO })!.join(' ');
-		expect(t('completo')).toContain('cumplió con todos los subfactores');
-		expect(t('sinArl')).toContain('no se asigna el punto correspondiente a este subfactor');
-		expect(t('sinArl')).toContain('Participó en los programas de formación impartidos por la Escuela Judicial');
-		expect(t('sinEscuela')).toContain('no es posible asignar los dos puntos');
-		expect(t('sinEscuela')).toContain('Participó en actividades de formación y en programas de seguridad y salud en el trabajo');
-		expect(t('sinAmbos')).toContain('y, de otra parte, tras la revisión del oficio');
-		expect(t('sinAmbos')).not.toContain('otra pare');
-		expect(t('sinAmbos')).toContain('no se encontró el nombre de la funcionaria registrado');
-	});
-
-	it('sin oficio, queda marcado para digitarlo', () => {
-		expect(motivacionOrganizacionDespacho1({ genero: 'femenino', opcion: 'completo' })!.join(' ')).toContain(
-			'[OFICIO DE LA ESCUELA JUDICIAL]'
-		);
-	});
-
-	it('"Otro" no tiene texto: lo escribe quien califica', () => {
-		expect(motivacionOrganizacionDespacho1({ genero: 'femenino', opcion: 'otro' })).toBeNull();
+	it('sin los textos largos del despacho 2 ni el oficio', () => {
+		const t = motivacionOrganizacionDespacho1({ opcion: 'sinEscuela' }).join(' ');
+		expect(t).not.toMatch(/Tal como se registró|oficio|Escuela Judicial|artículo 47/);
 	});
 });
 
@@ -158,16 +133,15 @@ describe('calificación del despacho 1 en el formato', () => {
 			'FACTOR PUBLICACIONES',
 		]);
 		expect(s[0].parrafos[0]).toMatch(/^Dado que al finalizar/);
-		expect(s[1].parrafos.join(' ')).toContain('no es posible asignar los dos puntos');
-		expect(s[2].parrafos.join(' ')).toContain('egreso base calificación: 406 / Carga proporcional: 739 X 40 = 21,98.');
+		expect(s[1].parrafos).toEqual(motivacionOrganizacionDespacho1({ opcion: 'sinEscuela' }));
+		expect(s[2].parrafos.join(' ')).toContain('egreso base calificación: 406 / Carga de la funcionaria: 739 X 40 = 21,98.');
 		expect(s[3].parrafos).toEqual(['La funcionaria no presentó publicaciones para la evaluación de este factor.']);
 	});
 
-	it('sin la fecha de la visita no avisa (sus textos no la citan); sin el oficio, sí', () => {
-		const avisos = revisarCompletitud(entrada());
-		expect(avisos.join(' ')).not.toContain('fecha de la visita');
-		expect(avisos).toContain('Falta el oficio de la Escuela Judicial que citan los textos de organización del trabajo.');
-		expect(revisarCompletitud(entrada({ oficioEscuela: OFICIO })).join(' ')).not.toContain('Falta el oficio');
+	it('no pide la fecha de la visita ni el oficio: su texto no los cita', () => {
+		const avisos = revisarCompletitud(entrada()).join(' ');
+		expect(avisos).not.toContain('fecha de la visita');
+		expect(avisos).not.toContain('oficio');
 	});
 
 	it('quién notifica: avisa si falta y si la configuración cambió después de guardar', () => {
@@ -192,9 +166,9 @@ describe('calificación del despacho 1 en el formato', () => {
 		expect(revisarCompletitud(entrada()).join(' ')).not.toContain('se eligió la redacción');
 	});
 
-	it('"Otro" sin texto propio queda pendiente y avisa', () => {
+	it('"Otro" lleva la misma frase y no pide texto', () => {
 		const e = entrada({ organizacionOpcion: 'otro', organizacionPuntaje: 10 });
-		expect(seccionesMotivacion(e)[1].parrafos[0]).toMatch(/^\[Pendiente: escribir la motivación/);
-		expect(revisarCompletitud(e)).toContain('Eligió "Otro" en organización del trabajo: falta escribir la motivación de ese factor.');
+		expect(seccionesMotivacion(e)[1].parrafos).toEqual(motivacionOrganizacionDespacho1({ opcion: 'otro' }));
+		expect(revisarCompletitud(e).join(' ')).not.toContain('Eligió "Otro"');
 	});
 });

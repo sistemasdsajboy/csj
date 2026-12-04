@@ -469,7 +469,7 @@
 									<p class="text-xs text-slate-500">El texto elegido aparece en la sección 4, donde se puede modificar.</p>
 								</div>
 							</div>
-							{#if d1 ? !!opcion && opcion !== 'otro' : opcion === 'sinEscuela' || opcion === 'sinAmbos'}
+							{#if !d1 && (opcion === 'sinEscuela' || opcion === 'sinAmbos')}
 								<div class="space-y-1.5">
 									<Label for="oficioEscuela"
 										>{d1
@@ -501,7 +501,7 @@
 								{#if data.redaccion}
 									<p class="self-end text-xs text-slate-500 md:col-span-2">
 										{d1
-											? 'La motivación de organización del trabajo se escribe completa en la sección 4.'
+											? 'El texto de organización es la frase del formato (sección 4); se puede modificar.'
 											: 'La motivación de este puntaje se escribe en la sección 4, después del párrafo general de organización.'}
 									</p>
 								{/if}
