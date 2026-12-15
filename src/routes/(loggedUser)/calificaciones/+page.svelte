@@ -155,9 +155,9 @@
 
 <PageLayout {header} {sidebar} username={data.user}>
 	<Tabs.Root value={data.estado} class="w-full" onValueChange={(e) => actualizarFiltro('estado', e as string)}>
-		<Tabs.List class="flex w-full justify-between">
+		<Tabs.List class="flex h-auto w-full flex-wrap justify-between">
 			{#each data.estados as e}
-				<Tabs.Trigger value={e} class="flex w-full gap-2 ">
+				<Tabs.Trigger value={e} class="flex grow basis-1/3 gap-2 sm:basis-0">
 					{labels[e]}
 				</Tabs.Trigger>
 			{/each}
@@ -169,15 +169,15 @@
 				{#each calificaciones as calificacion}
 					<a
 						href="/calificacion/{calificacion.id}?despacho={calificacion.calificaciones[0].despachoId}"
-						class="grid grid-cols-[160px_1fr] items-center justify-start gap-2 p-2 hover:bg-slate-100"
+						class="grid grid-cols-1 items-center justify-start gap-1 border-b p-2 hover:bg-slate-100 sm:grid-cols-[160px_1fr] sm:gap-2 sm:border-b-0"
 					>
 						<div class="flex flex-col items-start gap-2">
 							<Badge variant={calificacion.despachoSeccional?.nombre ? 'default' : 'secondary'}>
 								{calificacion.despachoSeccional?.nombre.slice(0, 10) || 'Sin despacho asignado'}
 							</Badge>
 						</div>
-						<div>
-							<div class="flex items-center gap-4">
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
 								{calificacion.funcionario.nombre}
 								{#if calificacion.estado === 'revision' && calificacion.observaciones?.length > 0}
 									<Badge class="bg-amber-700">

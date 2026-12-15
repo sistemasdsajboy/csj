@@ -10,8 +10,40 @@
 	let { novedades, diasNoHabiles }: { novedades: NovedadFuncionario[]; diasNoHabiles: Record<string, number[]> } = $props();
 </script>
 
+{#snippet acciones(novedad: NovedadFuncionario)}
+	<div class="flex flex-row items-center gap-1">
+		<NovedadForm {diasNoHabiles} despachoId={novedad.despachoId} {novedad} />
+		<form action="?/deleteNovedad" method="post">
+			<Input type="hidden" name="novedadId" value={novedad.id} />
+			<Button type="submit" variant="destructive" title="Eliminar novedad">
+				<Trash2Icon class="h-4 w-4" />
+			</Button>
+		</form>
+	</div>
+{/snippet}
+
 {#if novedades.length > 0}
-	<div class="overflow-x-auto">
+	<!-- En celular, una tarjeta por novedad: en tabla, las observaciones largas dejaban cada fila altísima. -->
+	<div class="space-y-3 md:hidden">
+		{#each novedades as novedad}
+			<div class="space-y-2 rounded-lg border p-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<span class="font-medium">{novedad.type}</span>
+					<Badge variant="secondary">{formatDate(novedad.from)}-{formatDate(novedad.to)}</Badge>
+				</div>
+				<div class="flex flex-wrap gap-x-4 text-sm text-slate-600 dark:text-slate-400">
+					<span>Días hábiles: <span class="font-medium text-slate-900 dark:text-slate-100">{novedad.days}</span></span>
+					<span>Días descontables: <span class="font-medium text-slate-900 dark:text-slate-100">{novedad.diasDescontables}</span></span>
+				</div>
+				{#if novedad.notes}
+					<p class="text-sm">{novedad.notes}</p>
+				{/if}
+				{@render acciones(novedad)}
+			</div>
+		{/each}
+	</div>
+
+	<div class="hidden overflow-x-auto md:block">
 		<table class="table-auto border-collapse">
 			<thead>
 				<tr class="bg-gray-100 dark:bg-gray-800">
@@ -38,15 +70,7 @@
 							{novedad.notes}
 						</td>
 						<td class="px-2 text-gray-900 dark:text-gray-100">
-							<div class="flex flex-row items-center gap-1">
-								<NovedadForm {diasNoHabiles} despachoId={novedad.despachoId} {novedad} />
-								<form action="?/deleteNovedad" method="post">
-									<Input type="hidden" name="novedadId" value={novedad.id} />
-									<Button type="submit" variant="destructive" title="Eliminar novedad">
-										<Trash2Icon class="h-4 w-4" />
-									</Button>
-								</form>
-							</div>
+							{@render acciones(novedad)}
 						</td>
 					</tr>
 				{/each}
