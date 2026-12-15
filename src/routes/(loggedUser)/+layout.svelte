@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import '../../app.css';
 
 	const { children } = $props();
 </script>
 
-<ScrollArea class="flex h-screen flex-col">
+<!--
+	Desplazamiento normal de la página. Antes iba dentro de un ScrollArea, que deja
+	crecer el contenido a lo ancho: en celular los textos no se acomodaban y se
+	salían de la pantalla.
+-->
+<div class="flex min-h-screen flex-col">
 	{@render children()}
-</ScrollArea>
-
-<style></style>
+</div>

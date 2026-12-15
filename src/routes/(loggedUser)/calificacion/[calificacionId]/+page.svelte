@@ -153,7 +153,7 @@
 {/snippet}
 
 <PageLayout {header} username={data.user}>
-	<div class="container mx-auto space-y-4 px-4">
+	<div class="container mx-auto space-y-4 px-0 sm:px-4">
 		<!--
 			Las acciones de la calificación -enviar a revisión, aprobar, devolver,
 			eliminar, archivar- devuelven un mensaje cuando algo no cuadra, pero
@@ -170,7 +170,7 @@
 				<div class="text-sm">{form.error}</div>
 			</div>
 		{/if}
-		<div class="flex flex-row items-center justify-between gap-2 print:hidden">
+		<div class="flex flex-row flex-wrap items-center justify-between gap-2 print:hidden">
 			<EditorEstadoCalificacion
 				estado={calificacion.calificacion.estado}
 				{despachos}
@@ -195,12 +195,12 @@
 		</div>
 
 		<div>
-			<div class="flex justify-between text-2xl font-bold">
+			<div class="flex flex-wrap justify-between gap-x-4 gap-y-2 text-xl font-bold sm:text-2xl">
 				<div>
-					<a href="/funcionario/{funcionario.id}" class="text-3xl">
+					<a href="/funcionario/{funcionario.id}" class="break-words text-2xl sm:text-3xl">
 						{funcionario.nombre}
 					</a>
-					<div class="text-2xl">{funcionario.documento}</div>
+					<div class="text-xl sm:text-2xl">{funcionario.documento}</div>
 				</div>
 				<div>
 					<span>Periodo: </span>
@@ -276,14 +276,14 @@
 		{/if}
 
 		<h3 class="bold text-2xl font-bold text-slate-800">Totales</h3>
-		<div class="flex flex-row gap-2">
+		<div class="flex flex-row flex-wrap gap-2">
 			{@render tarjetaValorResaltado('Calificación factor eficiencia', calificacionTotal)}
 			{#if calificacionTotal !== calificacionPonderada && calificacionPonderada !== 0}
 				{@render tarjetaValorResaltado('Calificación ponderada', calificacionPonderada)}
 			{/if}
 		</div>
 
-		<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
+		<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
 			{@render tarjetaValor('Carga efectiva total', calificacion.cargaEfectivaTotal)}
 			{@render tarjetaValor('Egreso efectivo total', calificacion.egresoEfectivoTotal)}
 			{#if capacidadMaxima?.cantidad}
@@ -291,7 +291,7 @@
 			{/if}
 		</div>
 
-		<div class="flex flex-row items-end justify-between">
+		<div class="flex flex-row flex-wrap items-end justify-between gap-2">
 			<h3 class="bold pt-8 text-2xl font-bold text-slate-800">Novedades</h3>
 			{#if calificacion.calificacion.estado !== 'aprobada'}
 				<NovedadForm {diasNoHabiles} despachoId={calificacion.despachoId} />
@@ -302,7 +302,7 @@
 			<NovedadesList {novedades} {diasNoHabiles} />
 		</div>
 
-		<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
+		<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
 			{@render tarjetaValor('Días habiles del despacho', calificacion.diasHabilesDespacho)}
 			{#if calificacion.diasLaborables && calificacion.diasHabilesDespacho !== calificacion.diasLaborables && calificacion.diasLaborados !== calificacion.diasLaborables}
 				{@render tarjetaValor('Días laborables', calificacion.diasLaborables)}
@@ -320,7 +320,7 @@
 		{/if}
 
 		{#if mostrarTablaOral || (mostrarTablaTutelas && !mostrarTablaEscrito)}
-			<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 print:grid-cols-7">
+			<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 print:grid-cols-7">
 				{@render tarjetaValor('Total inventario inicial', oral?.totalInventarioInicial)}
 				{@render tarjetaValor('Carga base del despacho modificada', oral?.cargaBaseCalificacionDespacho)}
 				{@render tarjetaValor('Carga base del funcionario modificada', oral?.cargaBaseCalificacionFuncionario)}
@@ -334,7 +334,7 @@
 		{#if consolidadoGarantias.length > 0 && consolidadoGarantias.some((c) => c.cargaEfectiva > 0)}
 			{@render tablaConsolidado('Garantías', consolidadoGarantias)}
 
-			<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
+			<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
 				{@render tarjetaValor('Total inventario inicial', garantias?.totalInventarioInicial)}
 				{@render tarjetaValor('Carga base del despacho modificada', garantias?.cargaBaseCalificacionDespacho)}
 				{@render tarjetaValor('Carga base del funcionario modificada', garantias?.cargaBaseCalificacionFuncionario)}
@@ -347,7 +347,7 @@
 		{#if mostrarTablaEscrito}
 			{@render tablaConsolidado('Escrito', consolidadoEscrito)}
 
-			<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
+			<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
 				{@render tarjetaValor('Total inventario inicial', escrito?.totalInventarioInicial)}
 				{@render tarjetaValor('Carga base del despacho modificada', escrito?.cargaBaseCalificacionDespacho)}
 				{@render tarjetaValor('Carga base del funcionario modificada', escrito?.cargaBaseCalificacionFuncionario)}
@@ -357,13 +357,13 @@
 			</div>
 		{/if}
 
-		<div class="flex flex-row items-end justify-between">
+		<div class="flex flex-row flex-wrap items-end justify-between gap-2">
 			<h3 class="bold pt-8 text-2xl font-bold text-slate-800">Audiencias</h3>
 			{#if calificacion.calificacion.estado !== 'aprobada'}
 				<RegistroAudienciasForm {registroAudiencias} />
 			{/if}
 		</div>
-		<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
+		<div class="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
 			{@render tarjetaValor('Programadas', registroAudiencias.programadas)}
 			{@render tarjetaValor('Realizadas', registroAudiencias.atendidas)}
 			{@render tarjetaValor('Aplazadas por causas ajenas', registroAudiencias.aplazadasAjenas)}

@@ -67,7 +67,7 @@ GENERACIÓN DE TURNOS DE HABEAS CORPUS
 
 <PageLayout {header} username={data.user || ''}>
 	<div class="flex flex-col items-start gap-2">
-		<form method="post" class="grid w-1/3 grid-cols-[120px_1fr] items-center gap-2">
+		<form method="post" class="grid w-full grid-cols-[110px_1fr] items-center gap-2 sm:w-2/3 lg:w-1/3">
 			<Label for="fechaInicial">Fecha inicial</Label>
 			<Input type="date" id="fechaInicial" name="fechaInicial" required value={valores.fechaInicial} class="w-36" />
 			<Label for="fechaFinal">Fecha final</Label>

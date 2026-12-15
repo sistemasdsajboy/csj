@@ -15,8 +15,8 @@
 	$: enPasoDelCodigo = !!form?.username && !vencio;
 </script>
 
-<div class="flex flex-row justify-center p-8">
-	<Card.Root class="w-[350px] text-center">
+<div class="flex flex-row justify-center p-4 sm:p-8">
+	<Card.Root class="w-full max-w-[350px] text-center">
 		<Card.Header>
 			<Card.Title>Iniciar sesión</Card.Title>
 			<Card.Description>
