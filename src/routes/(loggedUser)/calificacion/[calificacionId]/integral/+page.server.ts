@@ -17,7 +17,9 @@ import {
 	plantillaDe,
 	plantillaSugerida,
 } from '$lib/core/calificaciones/integral/eficiencia-despacho-1';
+import { formularioPredeterminado } from '$lib/core/calificaciones/integral/formulario-organizacion';
 import { motivacionesPredeterminadasDespacho1 } from '$lib/core/calificaciones/integral/motivacion-despacho-1';
+import { conVariosJuzgados, datosDelJuzgado, juzgadosCalificados } from '$lib/core/calificaciones/integral/varios-juzgados-despacho-1';
 import {
 	comoTexto,
 	mismoTexto,
@@ -30,7 +32,7 @@ import { conGenero } from '$lib/core/calificaciones/integral/redaccion';
 import { exigirRol } from '$lib/server/acceso';
 import { db } from '$lib/server/db-client';
 import { cargarEntrada, firmasConfiguradas } from '$lib/server/formato-integral/entrada';
-import type { CalificacionIntegral } from '@prisma/client';
+import type { CalificacionIntegral, FactoresJuzgado, MotivacionEditada } from '@prisma/client';
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
@@ -88,6 +90,22 @@ export const load = (async ({ params, locals }) => {
 						}))
 				: [],
 		opcionesPlantilla: Object.entries(PLANTILLAS_DESPACHO_1).map(([valor, etiqueta]) => ({ valor, etiqueta })),
+		// Despacho 1: con varios juzgados, calidad y organización se digitan por juzgado; con uno, como siempre.
+		// Cada juzgado tiene su formulario de organización del trabajo para descargar.
+		variosJuzgados: conVariosJuzgados(entrada),
+		juzgados:
+			entrada.redaccion === 'despacho1'
+				? juzgadosCalificados(entrada.eficiencia.despachos)
+						.filter((d) => d.despachoId)
+						.map((d) => ({
+							despachoId: d.despachoId!,
+							nombre: d.nombre,
+							desde: d.desde,
+							hasta: d.hasta,
+							diasLaborados: d.diasLaborados,
+							datos: datosDelJuzgado(cp.integral, d.despachoId, conVariosJuzgados(entrada)),
+						}))
+				: [],
 		despachoSeccional: cp.despachoSeccional ? { nombre: cp.despachoSeccional.nombre, numero: cp.despachoSeccional.numero } : null,
 		despachosSeccionales,
 		opcionesOrganizacion: Object.entries(OPCIONES_ORGANIZACION).map(([valor, o]) => ({ valor, etiqueta: o.etiqueta })),
@@ -162,6 +180,10 @@ const formulario = z.object({
 	organizacionOpcion: z.preprocess((v) => (esOpcionOrganizacion(v) ? v : null), z.string().nullable()),
 	organizacionPuntaje: numero(0, 12),
 	oficioEscuela: texto,
+	// Despacho 1, formulario de organización del trabajo con un solo juzgado.
+	circuito: texto,
+	formularioOrganizacion: textoLargo,
+	formularioOrganizacionBase: base,
 	publicacionesPuntaje: z.preprocess((v) => (v === '0' ? 0 : v === '1' ? 1 : null), z.union([z.literal(0), z.literal(1)]).nullable()),
 	calidadMotivacion: textoLargo,
 	calidadMotivacionBase: base,
@@ -174,6 +196,21 @@ const formulario = z.object({
 	motivacionLibre: textoLargo,
 	// Ponente y presidente no vienen del formulario: salen de Configuración → Firmas.
 	iniciales: texto,
+});
+
+const textoEditado = (crudo: unknown) => (typeof crudo === 'string' && crudo.trim() ? crudo.trim() : null);
+const baseEditada = (crudo: unknown) => (typeof crudo === 'string' && crudo.length <= 30000 ? crudo : undefined);
+
+/** Lo de un juzgado (despacho 1 con varios juzgados): los campos llevan `_<id del juzgado>`; los ids salen de la base. */
+const formularioJuzgado = z.object({
+	calidadFormularios: entero(1, 1000),
+	calidadSuma: numero(0, 42000),
+	calidadArticulo29: z.preprocess((v) => v === 'on', z.boolean()),
+	organizacionOpcion: z.preprocess((v) => (esOpcionOrganizacion(v) ? v : null), z.string().nullable()),
+	organizacionPuntaje: numero(0, 12),
+	organizacionFechaVisita: fecha,
+	circuito: texto,
+	formularioOrganizacion: textoLargo,
 });
 
 export const actions = {
@@ -267,6 +304,77 @@ export const actions = {
 							: [];
 					})
 				: [];
+		// Despacho 1 con varios juzgados: calidad y organización de cada uno, y su formulario de organización.
+		const varios = redaccion === 'despacho1' && juzgadosCalificados(eficiencia.despachos).length > 1;
+		// El texto del formulario de organización se guarda solo si quien califica lo cambió.
+		const formularioEditado = (texto: string | null, base: string | undefined, opcion: string | null): MotivacionEditada | null => {
+			const propio = texto ? conGenero(texto, d.genero) : null;
+			const pre = comoTexto(formularioPredeterminado({ genero: d.genero, opcion, oficio: d.oficioEscuela }));
+			return base === undefined || !propio || mismoTexto(propio, pre) ? null : { texto: propio, base };
+		};
+		const juzgados: FactoresJuzgado[] = [];
+		if (varios)
+			for (const dd of juzgadosCalificados(eficiencia.despachos)) {
+				if (!dd.despachoId) continue;
+				const de = (campo: string) => crudo[`${campo}_${dd.despachoId}`];
+				const rj = formularioJuzgado.safeParse({
+					calidadFormularios: de('calidadFormularios'),
+					calidadSuma: de('calidadSuma'),
+					calidadArticulo29: de('calidadArticulo29'),
+					organizacionOpcion: de('organizacionOpcion'),
+					organizacionPuntaje: de('organizacionPuntaje'),
+					organizacionFechaVisita: de('organizacionFechaVisita'),
+					circuito: de('circuito'),
+					formularioOrganizacion: de('formularioOrganizacion'),
+				});
+				if (!rj.success) {
+					const campos = rj.error.issues.map((x) => x.path.join('.')).join(', ');
+					return fail(400, { error: `Hay datos fuera de rango o con formato inválido en ${dd.nombre}: ${campos}.` });
+				}
+				const j = rj.data;
+				if (j.calidadFormularios != null && j.calidadSuma != null && j.calidadSuma / j.calidadFormularios > 42)
+					return fail(400, { error: `El factor calidad de ${dd.nombre} (suma / formularios) no puede pasar de 42.` });
+				juzgados.push({
+					despachoId: dd.despachoId,
+					calidadFormularios: j.calidadFormularios,
+					calidadSuma: j.calidadSuma,
+					calidadArticulo29: j.calidadArticulo29,
+					organizacionOpcion: j.organizacionOpcion,
+					organizacionPuntaje: j.organizacionOpcion === 'otro' ? j.organizacionPuntaje : null,
+					organizacionFechaVisita: j.organizacionFechaVisita,
+					circuito: j.circuito,
+					formularioOrganizacion: formularioEditado(
+						textoEditado(j.formularioOrganizacion),
+						baseEditada(crudo[`formularioOrganizacion_${dd.despachoId}Base`]),
+						j.organizacionOpcion
+					),
+				});
+			}
+		// Con varios juzgados, los campos generales de calidad y organización no se muestran: se conservan.
+		const general = varios
+			? {
+					calidadFormularios: cp.integral?.calidadFormularios ?? null,
+					calidadSuma: cp.integral?.calidadSuma ?? null,
+					calidadArticulo29: cp.integral?.calidadArticulo29 ?? null,
+					organizacionOpcion: cp.integral?.organizacionOpcion ?? null,
+					organizacionPuntaje: cp.integral?.organizacionPuntaje ?? null,
+					organizacionFechaVisita: cp.integral?.organizacionFechaVisita ?? null,
+					circuito: cp.integral?.circuito ?? null,
+					formularioOrganizacion: cp.integral?.formularioOrganizacion ?? null,
+				}
+			: {
+					calidadFormularios: d.calidadFormularios,
+					calidadSuma: d.calidadSuma,
+					calidadArticulo29: redaccion === 'despacho1' ? d.calidadArticulo29 : null,
+					organizacionOpcion: d.organizacionOpcion,
+					organizacionPuntaje: d.organizacionOpcion === 'otro' ? d.organizacionPuntaje : null,
+					organizacionFechaVisita: d.organizacionFechaVisita,
+					circuito: redaccion === 'despacho1' ? d.circuito : null,
+					formularioOrganizacion:
+						redaccion === 'despacho1'
+							? formularioEditado(d.formularioOrganizacion, d.formularioOrganizacionBase, d.organizacionOpcion)
+							: null,
+				};
 		// Los textos predeterminados con lo que se guarda ahora (el despacho 1 depende de la especialidad elegida).
 		const pre =
 			redaccion === 'despacho1'
@@ -280,7 +388,7 @@ export const actions = {
 			eficienciaPredeterminada({
 				funcionario: { nombres: '', apellidos: '', cedula: '', genero: d.genero },
 				eficiencia,
-				integral: { ...(cp.integral ?? {}), descuentosEditados, plantillasEficiencia } as CalificacionIntegral,
+				integral: { ...(cp.integral ?? {}), ...general, descuentosEditados, plantillasEficiencia, juzgados } as CalificacionIntegral,
 				redaccion,
 			})
 		);
@@ -301,12 +409,8 @@ export const actions = {
 							fechaSala: d.fechaSala,
 							cargoCarrera: { cargo: d.cargo, municipio: d.municipio, distrito: d.distrito },
 							provisionalidad,
-							calidadFormularios: d.calidadFormularios,
-							calidadSuma: d.calidadSuma,
-							calidadArticulo29: redaccion === 'despacho1' ? d.calidadArticulo29 : null,
-							organizacionFechaVisita: d.organizacionFechaVisita,
-							organizacionOpcion: d.organizacionOpcion,
-							organizacionPuntaje: d.organizacionOpcion === 'otro' ? d.organizacionPuntaje : null,
+							...general,
+							juzgados,
 							oficioEscuela: d.oficioEscuela,
 							publicacionesPuntaje: d.publicacionesPuntaje,
 							calidadMotivacion: editada('calidad', d.calidadMotivacion, d.calidadMotivacionBase),

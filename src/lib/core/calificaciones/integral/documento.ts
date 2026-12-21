@@ -5,6 +5,12 @@ import { comoTexto, mismoTexto, motivacionesPredeterminadas, parrafosLibres, typ
 import { motivacionesPredeterminadasDespacho1 } from './motivacion-despacho-1';
 import { fraseDeDescuentos, motivacionEficiencia, type DescuentoNovedad, type DespachoEficiencia } from './motivacion-eficiencia';
 import { formatoParrafo } from './formato-parrafos';
+import {
+	conVariosJuzgados,
+	factoresPorJuzgado,
+	juzgadosCalificados,
+	motivacionVariosJuzgadosDespacho1,
+} from './varios-juzgados-despacho-1';
 import { cantidad, cifra, cifraAMano, comoTitulo, conGenero, enLetras, fechaLarga, nombreMes, palabras } from './redaccion';
 
 /**
@@ -78,8 +84,18 @@ const mismoNotificador = (a: Notificador | null | undefined, b: Notificador | nu
 
 const pendiente = (que: string) => `[Pendiente: ${que}]`;
 
-export function factoresDe(e: Pick<EntradaDocumento, 'integral' | 'eficiencia'>) {
+export function factoresDe(e: Pick<EntradaDocumento, 'integral' | 'eficiencia' | 'redaccion'>) {
 	const i = e.integral;
+	// Despacho 1 con varios juzgados: calidad y organización ponderadas por los días laborados en cada uno.
+	if (conVariosJuzgados(e)) {
+		const f = factoresPorJuzgado(e);
+		return {
+			calidad: f.calidad,
+			eficiencia: e.eficiencia.ponderada,
+			organizacion: f.organizacion,
+			publicaciones: i?.publicacionesPuntaje ?? null,
+		};
+	}
 	return {
 		calidad: notaCalidad(i?.calidadFormularios, i?.calidadSuma),
 		eficiencia: e.eficiencia.ponderada,
@@ -96,6 +112,24 @@ export function seccionesMotivacion(e: EntradaDocumento): Seccion[] {
 		return [{ titulo: '', parrafos: libres.length ? libres : [pendiente('digitar la motivación de la evaluación.')] }];
 	}
 	const d1 = e.redaccion === 'despacho1';
+	const publicacionesDe = () => {
+		const propia = parrafosLibres(i?.publicacionesMotivacion?.texto).map((p) => conGenero(p, genero));
+		if (propia.length) return propia;
+		const pre = predeterminadasDe(e).publicaciones;
+		if (pre?.length) return pre;
+		return [
+			pendiente(i?.publicacionesPuntaje == null ? 'indicar el puntaje del factor publicaciones.' : 'digitar el texto de la publicación.'),
+		];
+	};
+	// Despacho 1 con varios juzgados (modelo de dos despachos): la situación administrativa, un bloque
+	// por juzgado con sus tres factores y los puntajes ponderados, en un solo texto; publicaciones aparte.
+	if (conVariosJuzgados(e)) {
+		const propio = parrafosLibres(i?.eficienciaMotivacion?.texto).map((p) => conGenero(p, genero));
+		return [
+			{ titulo: 'SITUACIONES ADMINISTRATIVAS', parrafos: propio.length ? propio : eficienciaPredeterminada(e), clave: 'eficiencia' },
+			{ titulo: 'FACTOR PUBLICACIONES', parrafos: publicacionesDe(), clave: 'publicaciones' },
+		];
+	}
 
 	const pre = predeterminadasDe(e);
 	// Lo modificado a mano manda (con el género puesto, si se escribió antes de elegirlo); si no
@@ -156,6 +190,14 @@ export function seccionesMotivacion(e: EntradaDocumento): Seccion[] {
 export function eficienciaPredeterminada(e: Pick<EntradaDocumento, 'funcionario' | 'eficiencia' | 'integral' | 'redaccion'>): string[] {
 	const genero = e.funcionario.genero;
 	const despachos = despachosConDescuentos(e);
+	if (conVariosJuzgados(e))
+		return motivacionVariosJuzgadosDespacho1({
+			genero,
+			integral: e.integral,
+			despachos,
+			ponderada: e.eficiencia.ponderada,
+			elegidas: e.integral?.plantillasEficiencia,
+		});
 	return e.redaccion === 'despacho1'
 		? motivacionEficienciaDespacho1({ genero, despachos, ponderada: e.eficiencia.ponderada, elegidas: e.integral?.plantillasEficiencia })
 		: motivacionEficiencia({ genero, despachos, ponderada: e.eficiencia.ponderada });
@@ -256,6 +298,8 @@ const provisionalidadEnFilas = (cargos: { cargo: string | null; municipio: strin
 
 /** Contenido de cada marca de la plantilla. */
 export function datosDocumento(e: EntradaDocumento) {
+	// Despacho 1 con varios juzgados; lo demás sale como siempre.
+	const varios = conVariosJuzgados(e);
 	const i = e.integral;
 	const p = palabras(e.funcionario.genero);
 	const factores = factoresDe(e);
@@ -289,7 +333,9 @@ export function datosDocumento(e: EntradaDocumento) {
 
 		calidad: factores.calidad != null ? cifra(factores.calidad) : '',
 		eficiencia: cifra(factores.eficiencia),
-		organizacion: factores.organizacion != null ? cantidad(factores.organizacion) : '',
+		// Entero como siempre; ponderado por varios juzgados, con sus decimales ("9,55").
+		organizacion:
+			factores.organizacion == null ? '' : cantidad(varios ? Math.round(factores.organizacion * 100) / 100 : factores.organizacion),
 		publicaciones: factores.publicaciones != null ? String(factores.publicaciones) : '',
 		integral: completa ? String(resultado.entero) : '',
 		xExcelente: completa && resultado.categoria === 'EXCELENTE' ? 'X' : '',
@@ -302,7 +348,7 @@ export function datosDocumento(e: EntradaDocumento) {
 		secciones: seccionesMotivacion(e).map((s) => ({
 			titulo: s.titulo,
 			tituloCentrado: s.clave === 'integral',
-			parrafos: s.parrafos.map((p) => formatoParrafo(p, s.clave === 'eficiencia' || s.clave === 'integral')),
+			parrafos: s.parrafos.map((p) => formatoParrafo(p, s.clave === 'eficiencia' || s.clave === 'integral', varios)),
 		})),
 
 		ponente: firmas.ponente,
@@ -393,8 +439,16 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 			'El ponente o el presidente configurado cambió después de guardar esta calificación: guarde de nuevo para que el formato lo tome.'
 		);
 	if (!i?.cargoCarrera?.cargo) avisos.push('Falta el cargo en carrera.');
-	if (f.calidad == null) avisos.push('Falta el factor calidad (formularios y suma).');
-	if (f.organizacion == null) avisos.push('Falta el factor organización del trabajo.');
+	const varios = conVariosJuzgados(e);
+	if (varios)
+		for (const j of factoresPorJuzgado(e).juzgados) {
+			if (j.calidad == null) avisos.push(`Falta el factor calidad de ${j.despacho.nombre} (formularios y suma).`);
+			if (j.organizacion == null) avisos.push(`Falta el factor organización del trabajo de ${j.despacho.nombre}.`);
+		}
+	else {
+		if (f.calidad == null) avisos.push('Falta el factor calidad (formularios y suma).');
+		if (f.organizacion == null) avisos.push('Falta el factor organización del trabajo.');
+	}
 	if (f.publicaciones == null) avisos.push('Falta el factor publicaciones.');
 	const d1 = e.redaccion === 'despacho1';
 	const d2 = e.redaccion === 'despacho2';
@@ -409,7 +463,7 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 		avisos.push('Puntaje 1 en publicaciones: falta el texto de la publicación.');
 	if (d1)
 		// La especialidad elegida a mano para un juzgado, si no es la que corresponde a sus datos.
-		for (const d of e.eficiencia.despachos.filter((x) => x.diasLaborados > 0)) {
+		for (const d of juzgadosCalificados(e.eficiencia.despachos).filter((x) => x.diasLaborados > 0)) {
 			const elegida = plantillaDe(d, i?.plantillasEficiencia);
 			const sugerida = plantillaSugerida(d);
 			if (elegida !== sugerida)
@@ -426,14 +480,17 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 			organizacion: i.organizacionMotivacion,
 			publicaciones: i.publicacionesMotivacion,
 		};
+		// Con varios juzgados, calidad y organización van dentro del texto por juzgado.
 		for (const [f, editada] of Object.entries(editadas) as [FactorEditable, MotivacionEditada | null][])
-			if (editada && !mismoTexto(editada.base, comoTexto(pre[f])))
+			if (editada && !(varios && f !== 'publicaciones') && !mismoTexto(editada.base, comoTexto(pre[f])))
 				avisos.push(
 					`El texto de ${NOMBRE_EDITABLE[f]} se modificó a mano y después cambiaron sus datos: revise que siga diciendo lo correcto.`
 				);
 		if (i.eficienciaMotivacion && !mismoTexto(i.eficienciaMotivacion.base, comoTexto(eficienciaPredeterminada(e))))
 			avisos.push(
-				'El texto de eficiencia se modificó a mano y después cambiaron sus datos (cálculo, días descontados o especialidad): revise que siga diciendo lo correcto.'
+				varios
+					? 'El texto por juzgado se modificó a mano y después cambiaron sus datos (calidad, organización, cálculo, días descontados o especialidad): revise que siga diciendo lo correcto.'
+					: 'El texto de eficiencia se modificó a mano y después cambiaron sus datos (cálculo, días descontados o especialidad): revise que siga diciendo lo correcto.'
 			);
 		// Una descripción modificada cuya novedad cambió después (fechas o tipo).
 		const detalle = descuentosPredeterminados(e);

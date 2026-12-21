@@ -281,6 +281,18 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 			})
 		);
 		componentes.push({ area: 'el área de control de garantías', valor: s.total });
+	} else if (promiscuoOral && tieneDatos(d.oral) && !d.esGarantias) {
+		// Sin carga de control de garantías, como el modelo de dos despachos de la consejera.
+		parrafos.push(
+			'SUBFACTOR CONTROL DE GARANTÍAS:',
+			`${p.el.charAt(0).toUpperCase()}${p.el.slice(1)} ${p.funcionario}, durante este período, no tuvo carga de control de garantías.`,
+			'PONDERACIÓN',
+			`Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los Juzgados Promiscuos ` +
+				`${d.categoria === 'Circuito' ? 'del Circuito' : 'Municipales'}, se toma la ponderación de los indicadores que para cada uno ` +
+				`de los procedimientos de su competencia allí se establecen, lo cual, en este caso corresponde al puntaje asignado al subfactor ` +
+				`respuesta efectiva a la demanda de justicia, dado que ${p.el} ${p.funcionario} no tuvo carga de control de garantías durante ` +
+				`el periodo evaluado: ${cifra(d.total)}.`
+		);
 	}
 	return { parrafos, componentes };
 }
@@ -328,11 +340,22 @@ const SE_REALIZO: Record<PlantillaDespacho1, string> = {
 	promiscuoOralEscrito: 'se realiza con',
 };
 
-function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1): string[] {
-	const out: string[] = [`${d.nombre}: Período ${fechaCorta(d.desde)} - ${fechaCorta(d.hasta)}`];
-	const descuento = d.descuentos?.trim()
-		? ` Para calcular los días laborados ${p.del} ${p.funcionario} ${verboDescuento(d.descuentos)} ${d.descuentos.trim().replace(/\.$/, '')}.`
-		: '';
+/**
+ * Con varios juzgados (`enVarios`), el juzgado y su período ya encabezan su bloque, y los días
+ * en que trabajó en otro despacho se explican como en el modelo de dos despachos de la consejera.
+ */
+function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1, enVarios = false): string[] {
+	const out: string[] = enVarios ? [] : [`${d.nombre}: Período ${fechaCorta(d.desde)} - ${fechaCorta(d.hasta)}`];
+	const enOtro = d.diasHabilesDespacho - d.diasLaborables;
+	const otroDespacho =
+		enVarios && enOtro > 0
+			? ` Para calcular los días laborables y laborados por ${p.el} ${p.funcionario} se descontaron ${enOtro} días correspondientes a su desempeño en otro despacho.`
+			: '';
+	const descuento =
+		otroDespacho +
+		(d.descuentos?.trim()
+			? ` Para calcular los días laborados ${p.del} ${p.funcionario} ${verboDescuento(d.descuentos)} ${d.descuentos.trim().replace(/\.$/, '')}.`
+			: '');
 	// La capacidad máxima solo se aplica en el subfactor oral (como en el cálculo).
 	const baseOral = tieneDatos(d.oral) ? baseDelSubfactor(d.oral, d, true) : null;
 	const capacidad =
@@ -353,10 +376,30 @@ function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespac
 	return out;
 }
 
+const ENCABEZADO_EFICIENCIA =
+	'La calificación de este factor se realizó de conformidad con lo establecido en el Acuerdo PSAA16-10618 proferido por el Consejo Superior de la Judicatura.';
+
 /**
- * Párrafos de la motivación del factor eficiencia del despacho 1. Con varios
- * juzgados, un bloque por juzgado y la ponderación por días laborados; los
- * juzgados sin días laborados no aparecen (no pesan en la ponderación).
+ * El factor eficiencia de un juzgado dentro del bloque de ese juzgado, cuando el funcionario
+ * trabajó en varios (modelo de dos despachos de la consejera): termina con su total.
+ */
+export function eficienciaDelJuzgadoDespacho1(d: {
+	genero: Genero | null;
+	despacho: DespachoEficiencia;
+	elegidas?: PlantillaElegida[] | null;
+}): string[] {
+	const p = palabras(d.genero);
+	return [
+		ENCABEZADO_EFICIENCIA,
+		...parrafosDespacho(d.despacho, p, plantillaDe(d.despacho, d.elegidas), true),
+		`TOTAL FACTOR EFICIENCIA O RENDIMIENTO: ${cifra(d.despacho.total)}.`,
+	];
+}
+
+/**
+ * Párrafos de la motivación del factor eficiencia del despacho 1 con un solo juzgado. Con
+ * varios, cada juzgado va en su bloque (`motivacionVariosJuzgadosDespacho1`). Los juzgados
+ * sin días laborados no aparecen.
  */
 export function motivacionEficienciaDespacho1(d: {
 	genero: Genero | null;
@@ -365,26 +408,11 @@ export function motivacionEficienciaDespacho1(d: {
 	elegidas?: PlantillaElegida[] | null;
 }): string[] {
 	const p = palabras(d.genero);
-	const out = [
-		'La calificación de este factor se realizó de conformidad con lo establecido en el Acuerdo PSAA16-10618 proferido por el Consejo Superior de la Judicatura.',
-	];
 	const conDias = d.despachos.filter((x) => x.diasLaborados > 0);
 	const despachos = conDias.length ? conDias : d.despachos;
-	const varios = despachos.length > 1;
-	for (const despacho of despachos) {
-		out.push(...parrafosDespacho(despacho, p, plantillaDe(despacho, d.elegidas)));
-		if (varios) out.push(`TOTAL FACTOR EFICIENCIA O RENDIMIENTO ${despacho.nombre}: ${cifra(despacho.total)}.`);
-	}
-	if (varios) {
-		const dias = despachos.reduce((s, x) => s + x.diasLaborados, 0);
-		out.push(
-			'PONDERACIÓN POR DÍAS LABORADOS',
-			`Como ${p.el} ${p.funcionario} laboró en ${enLetras(despachos.length)} despachos durante el período, el factor eficiencia o ` +
-				`rendimiento corresponde al promedio ponderado por los días laborados en cada uno: (` +
-				despachos.map((x) => `${cifra(x.total)} × ${x.diasLaborados}`).join(' + ') +
-				`) / ${dias} = ${cifra(d.ponderada)}.`
-		);
-	}
-	out.push(`TOTAL FACTOR EFICIENCIA O RENDIMIENTO: ${cifra(d.ponderada)}.`);
-	return out;
+	return [
+		ENCABEZADO_EFICIENCIA,
+		...despachos.flatMap((despacho) => parrafosDespacho(despacho, p, plantillaDe(despacho, d.elegidas))),
+		`TOTAL FACTOR EFICIENCIA O RENDIMIENTO: ${cifra(d.ponderada)}.`,
+	];
 }

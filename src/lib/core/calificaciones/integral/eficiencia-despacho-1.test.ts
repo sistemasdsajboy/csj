@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motivacionEficienciaDespacho1, plantillaDe, plantillaSugerida } from './eficiencia-despacho-1';
+import { eficienciaDelJuzgadoDespacho1, motivacionEficienciaDespacho1, plantillaDe, plantillaSugerida } from './eficiencia-despacho-1';
 import type { DespachoEficiencia, SubfactorEficiencia } from './motivacion-eficiencia';
 
 // Cifras del cálculo guardado para los juzgados de los seis formatos del despacho 1 (periodo 2025).
@@ -158,6 +158,8 @@ const ejecucion = despacho({
 	total: 45,
 });
 
+const delJuzgado = (despacho: DespachoEficiencia, genero: 'femenino' | 'masculino' = 'femenino') =>
+	eficienciaDelJuzgadoDespacho1({ genero, despacho }).join('\n');
 const texto = (despachos: DespachoEficiencia[], ponderada: number, genero: 'femenino' | 'masculino' = 'femenino', elegidas = []) =>
 	motivacionEficienciaDespacho1({ genero, despachos, ponderada, elegidas }).join('\n');
 
@@ -228,38 +230,50 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		expect(t).toContain('promedio de las dos áreas');
 	});
 
-	it('varios juzgados: un bloque por juzgado con días, sin el de cero días, y la ponderación', () => {
-		const t = texto([familia, garagoa, sinDias], 34.0011);
-		expect(t).toContain('JUZGADO 001 DE FAMILIA DE CHIQUINQUIRA: Período');
-		expect(t).toContain('JUZGADO 001 PROMISCUO DE FAMILIA DEL CIRCUITO DE GARAGOA: Período');
-		expect(t).not.toContain('JUZGADO 003 CIVIL MUNICIPAL DE TUNJA');
+	it('varios juzgados: el bloque de eficiencia de cada juzgado, con su total y sin la línea del período', () => {
+		const t = delJuzgado(familia);
+		expect(t).not.toContain('Período');
 		expect(t).toContain('134 / Carga proporcional: 98,15 X 45 = 45,00.');
 		// Su formato de familia deja el puntaje de audiencias en el mismo párrafo y separa con coma.
 		expect(t).toContain('atendidas: 111, audiencias aplazadas');
 		expect(t).toContain('con justificación: 7. PUNTAJE DEL SUBFACTOR:');
-		expect(t).toContain('PONDERACIÓN POR DÍAS LABORADOS');
-		expect(t).toContain('laboró en dos despachos');
-		expect(t).toContain('(37,83 × 134 + 28,48 × 93) / 227 = 34,00.');
 		// Su formato de familia menciona el área de control de garantías, y así queda.
 		expect(t).toContain(
 			'así como el área de control de garantías que se califica aparte conforme a lo establecido en los artículos 62 y 104'
 		);
-		expect(t).toContain('28,48 × 93');
-		expect(t).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 34,00\.$/);
+		expect(t).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 37,83\.$/);
+		expect(t).not.toContain('PONDERACIÓN');
+		expect(delJuzgado(garagoa)).toMatch(/TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 28,48\.$/);
 	});
 
 	it('control de garantías: audiencias y tutelas sobre 45, sin capacidad ni audiencias programadas', () => {
-		const t = texto([garantias, penalCircuito], 44.0191, 'masculino');
+		const t = delJuzgado(garantias, 'masculino');
 		expect(t).toContain('- Factor eficiencia o rendimiento para control de garantías: Carga total del despacho: 353 audiencias');
 		expect(t).toContain(
 			'Factor eficiencia o rendimiento para control de garantías: egreso base calificación: 275 / Carga del funcionario: 275 X 45 = 45,00.'
 		);
 		expect(t).toContain('171 / carga base para la calificación del funcionario: 171 X 45 = 45,00.');
 		expect(t).toContain('= 90,00. Promedio: 45,00.');
-		expect(t).toContain('(45,00 × 195 + 32,77 × 17) / 212 = 44,02.');
-		const bloqueGarantias = t.split('JUZGADO 004')[0];
-		expect(bloqueGarantias).not.toContain('Capacidad máxima de respuesta');
-		expect(bloqueGarantias).not.toContain('Audiencias programadas');
+		expect(t).not.toContain('Capacidad máxima de respuesta');
+		expect(t).not.toContain('Audiencias programadas');
+		// Con varios juzgados, los días del despacho que trabajó en otro se explican.
+		expect(t).toContain(
+			'Para calcular los días laborables y laborados por el funcionario se descontaron 28 días correspondientes a su desempeño en otro despacho.'
+		);
+	});
+
+	it('promiscuo oral sin carga de control de garantías: lo dice y el puntaje es el de respuesta efectiva', () => {
+		const sinGarantias = { ...motavita, garantias: vacio, total: 30.5899, descuentos: null, diasLaborados: 228 };
+		const t = texto([sinGarantias], 30.5899, 'masculino');
+		expect(t).toContain(
+			'SUBFACTOR CONTROL DE GARANTÍAS:\nEl funcionario, durante este período, no tuvo carga de control de garantías.\nPONDERACIÓN'
+		);
+		expect(t).toContain('no tuvo carga de control de garantías durante el periodo evaluado: 30,59.');
+		expect(texto([motavita], 37.795)).not.toContain('no tuvo carga de control de garantías');
+	});
+
+	it('con un solo juzgado no habla de otro despacho', () => {
+		expect(texto([garantias], 45, 'masculino')).not.toContain('desempeño en otro despacho');
 	});
 
 	it('ejecución de penas: actuaciones y tutelas, y el puntaje con tope', () => {

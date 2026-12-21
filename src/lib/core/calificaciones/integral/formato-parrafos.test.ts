@@ -39,6 +39,29 @@ describe('negrilla y centrado en el Word', () => {
 			expect(formatoParrafo(t, true).partes).toEqual([{ t, n: true }]);
 	});
 
+	it('despacho 1 con varios juzgados: el juzgado, su período, los factores y los ponderados en negrilla', () => {
+		const varios = (t: string) => formatoParrafo(t, true, true);
+		const titulos = [
+			'JUZGADO 001 CIVIL MUNICIPAL DE PRUEBA:',
+			'Período 01/01/2025 - 31/08/2025',
+			'FACTOR CALIDAD',
+			'FACTOR ORGANIZACIÓN DEL TRABAJO',
+			'PUNTAJE PONDERADO FACTORES:',
+			'PUNTAJE PONDERADO FACTOR CALIDAD: 40,44',
+		];
+		for (const t of titulos) expect(varios(t).partes).toEqual([{ t, n: true }]);
+		// En la línea de la ponderación, solo el total del final.
+		const linea = 'Total días laborables: 227. Puntaje ponderado Juzgado Primero: 9,00 / 135 * 61 = 4,07. TOTAL FACTOR CALIDAD: 40,44.';
+		expect(
+			varios(linea)
+				.partes.filter((p) => p.n)
+				.map((p) => p.t)
+		).toEqual(['TOTAL FACTOR CALIDAD: 40,44.']);
+		// Fuera de ese caso (despacho 2 y despacho 1 con un juzgado) nada de esto cambia.
+		for (const t of titulos) expect(negrillas(t)).toEqual([]);
+		expect(negrillas(linea)).not.toContain('TOTAL FACTOR CALIDAD: 40,44.');
+	});
+
 	it('despacho 1: el nombre del subfactor y los resultados', () => {
 		expect(negrillas('- Subfactor Respuesta Efectiva a la demanda de justicia: Carga total del despacho: 310 procesos')).toEqual([
 			'- Subfactor Respuesta Efectiva a la demanda de justicia:',
