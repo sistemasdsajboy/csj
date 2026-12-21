@@ -22,6 +22,19 @@ const ENTEROS = [
 	/^[^a-z]+: Período \d/,
 ];
 
+/**
+ * Solo en el despacho 1 con varios juzgados (modelo de dos despachos): el juzgado, su
+ * período, los factores de cada juzgado y los puntajes ponderados, enteros; y al final de
+ * la línea de cada puntaje ponderado, su total ("TOTAL FACTOR CALIDAD: 40,44.").
+ */
+const ENTEROS_VARIOS = [
+	/^[^a-z[]+:$/,
+	/^Período \d{2}\/\d{2}\/\d{4} - \d{2}\/\d{2}\/\d{4}$/,
+	/^FACTOR (CALIDAD|ORGANIZACIÓN DEL TRABAJO)$/,
+	/^PUNTAJE PONDERADO FACTOR/,
+];
+const COMIENZOS_VARIOS = [/TOTAL FACTOR [^:]+: \d+,\d+\.$/];
+
 /** Solo el comienzo, hasta los dos puntos: los nombres de los subfactores del despacho 1. */
 // El de control de garantías del promiscuo oral y escrito empieza con el signo menos (−), como su formato;
 // en el de oral y escrito, el puntaje de audiencias va en mitad del párrafo.
@@ -43,12 +56,13 @@ const RESULTADOS = [
 /** Las fórmulas del despacho 2, que van solas en su línea: "(111 / 141,00) × 40 = 31,49". */
 const FORMULA = /^\(.*\) × \d+ = /;
 
-export function formatoParrafo(texto: string, conResaltes: boolean): ParrafoFormato {
+export function formatoParrafo(texto: string, conResaltes: boolean, variosJuzgados = false): ParrafoFormato {
 	if (!conResaltes) return { centrado: false, partes: [{ t: texto, n: false }] };
-	if (ENTEROS.some((r) => r.test(texto))) return { centrado: false, partes: [{ t: texto, n: true }] };
+	const enteros = variosJuzgados ? [...ENTEROS, ...ENTEROS_VARIOS] : ENTEROS;
+	if (enteros.some((r) => r.test(texto))) return { centrado: false, partes: [{ t: texto, n: true }] };
 
 	const tramos: [number, number][] = [];
-	for (const r of COMIENZOS) {
+	for (const r of variosJuzgados ? [...COMIENZOS, ...COMIENZOS_VARIOS] : COMIENZOS) {
 		const m = r.exec(texto);
 		if (m) tramos.push([m.index, m.index + m[0].length]);
 	}

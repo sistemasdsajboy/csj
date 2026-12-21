@@ -325,6 +325,22 @@ type PlantillaEficiencia {
   plantilla  String
 }
 
+/// Despacho 1, cuando el funcionario trabajó en varios juzgados en el periodo: la calidad y la
+/// organización del trabajo de cada juzgado (cada uno con sus formularios y su visita), que se
+/// ponderan por los días laborados en cada uno, y los datos del formulario de organización del trabajo.
+type FactoresJuzgado {
+  despachoId              String             @db.ObjectId
+  calidadFormularios      Int?
+  calidadSuma             Float?
+  calidadArticulo29       Boolean?
+  organizacionOpcion      String?
+  organizacionPuntaje     Float?
+  organizacionFechaVisita DateTime?
+  circuito                String?
+  /// Motivación del formulario de organización del trabajo modificada a mano.
+  formularioOrganizacion  MotivacionEditada?
+}
+
 /// Lo que el sistema no calcula y se digita durante la revisión para generar el
 /// formato de calificación integral. El factor eficiencia sale del cálculo.
 type CalificacionIntegral {
@@ -355,6 +371,11 @@ type CalificacionIntegral {
   descuentosEditados      DescuentoEditado[]
   /// Despacho 1: especialidad elegida para la redacción de eficiencia, por juzgado (solo si difiere de la sugerida).
   plantillasEficiencia    PlantillaEficiencia[]
+  /// Despacho 1 con varios juzgados: calidad y organización de cada uno (con un solo juzgado se usan los campos de arriba).
+  juzgados                FactoresJuzgado[]
+  /// Despacho 1, formulario de organización del trabajo con un solo juzgado: circuito y motivación modificada a mano.
+  circuito                String?
+  formularioOrganizacion  MotivacionEditada?
   /// Motivación completa digitada a mano, para la calificación sin despacho que califica.
   motivacionLibre         String?
   /// Periodo calificado. Sin fecha, el año completo: 1 de enero y 31 de diciembre del periodo.
