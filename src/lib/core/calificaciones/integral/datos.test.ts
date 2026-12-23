@@ -22,6 +22,22 @@ describe('frase de los días descontados', () => {
 			'quince (15) días de vacaciones (del 01/07/2025 al 21/07/2025) y tres (3) días de licencia (del 01/09/2025 al 03/09/2025)'
 		);
 	});
+
+	it('las del mismo tipo van juntas, y un solo día se escribe con su fecha', () => {
+		const novedades = [
+			{ type: 'vacaciones', from: fecha('2025-01-01'), to: fecha('2025-01-09'), diasDescontables: 5 },
+			{ type: 'permiso-ejrlb', from: fecha('2025-11-20'), to: fecha('2025-11-20'), diasDescontables: 1 },
+			{ type: 'permiso-ejrlb', from: fecha('2025-12-15'), to: fecha('2025-12-15'), diasDescontables: 1 },
+			{ type: 'vacaciones', from: fecha('2025-12-22'), to: fecha('2025-12-31'), diasDescontables: 7 },
+		];
+		expect(fraseDescuentos(novedades)).toBe(
+			'doce (12) días de vacaciones (del 01/01/2025 al 09/01/2025 y del 22/12/2025 al 31/12/2025) y dos (2) días de permiso ' +
+				'para actividades de la Escuela Judicial Rodrigo Lara Bonilla (el 20/11/2025 y el 15/12/2025)'
+		);
+		expect(fraseDescuentos([novedades[1]])).toBe(
+			'un (1) día de permiso para actividades de la Escuela Judicial Rodrigo Lara Bonilla (el 20/11/2025)'
+		);
+	});
 });
 
 describe('nombre del funcionario: viene del sistema, solo se elige dónde se parte', () => {

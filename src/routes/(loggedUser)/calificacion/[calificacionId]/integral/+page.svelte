@@ -31,6 +31,9 @@
 	let genero = $state<string>(data.funcionario.genero ?? '');
 	let fechaVisita = $state<string>(comoFecha(i?.organizacionFechaVisita));
 	let oficio = $state<string>(i?.oficioEscuela ?? s.oficioEscuela ?? '');
+	// Los textos que citan el oficio de la Escuela Judicial: en el despacho 1, todos los puntajes
+	// predeterminados (con o sin participación); en el despacho 2, los que no tienen participación.
+	const citaOficio = (o: string) => (d1 ? !!o && o !== 'otro' : o === 'sinEscuela' || o === 'sinAmbos');
 	let circuito = $state<string>(i?.circuito ?? '');
 	// Despacho 1 con varios juzgados: calidad y organización se digitan por juzgado.
 	const varios = data.variosJuzgados;
@@ -160,6 +163,31 @@
 		{#if data.seDigita && !configurado}
 			<p class="text-sm text-amber-700 dark:text-amber-300">
 				Sin configurar{valor ? ': se conserva lo que ya tenía la calificación' : ''}.
+			</p>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet campoOficio()}
+	<div class="space-y-1.5">
+		<Label class="text-base" for="oficioEscuela">Oficio de la Escuela Judicial que cita el texto</Label>
+		<Input
+			class="h-10 text-base"
+			id="oficioEscuela"
+			name="oficioEscuela"
+			bind:value={oficio}
+			placeholder={data.oficioConfigurado ?? (d1 ? 'EJO26-73 de 2026' : 'EJO26-73 del 21 de enero de 2026')}
+		/>
+		{#if data.oficioConfigurado}
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				{oficio.trim() && oficio.trim() !== data.oficioConfigurado
+					? `Esta calificación cita un oficio distinto al configurado para ${data.calificacion.periodo} (${data.oficioConfigurado}).`
+					: `Es el configurado para ${data.calificacion.periodo} en Configuración, Firmas. Solo se cambia aquí si esta calificación cita otro.`}
+			</p>
+		{:else}
+			<p class="text-sm text-amber-700 dark:text-amber-300">
+				Sin configurar para {data.calificacion.periodo}. Un administrador lo configura una sola vez en Configuración, Firmas, y desde ahí lo
+				toman todas las calificaciones del periodo.
 			</p>
 		{/if}
 	</div>
@@ -541,17 +569,8 @@
 								del trabajo
 								<span class="font-semibold">{vivo.factores.organizacion == null ? 'sin dato' : cifra(vivo.factores.organizacion)}</span>.
 							</div>
-							{#if porJuzgado.some((x) => x.opcion === 'sinEscuela' || x.opcion === 'sinAmbos')}
-								<div class="space-y-1.5">
-									<Label class="text-base" for="oficioEscuela">Oficio de la Escuela Judicial que cita el texto</Label>
-									<Input
-										class="h-10 text-base"
-										id="oficioEscuela"
-										name="oficioEscuela"
-										bind:value={oficio}
-										placeholder="EJO26-73 de 2026"
-									/>
-								</div>
+							{#if porJuzgado.some((x) => citaOficio(x.opcion))}
+								{@render campoOficio()}
 							{:else}
 								<input type="hidden" name="oficioEscuela" value={oficio} />
 							{/if}
@@ -697,17 +716,8 @@
 										</p>
 									</div>
 								</div>
-								{#if opcion === 'sinEscuela' || opcion === 'sinAmbos'}
-									<div class="space-y-1.5">
-										<Label class="text-base" for="oficioEscuela">Oficio de la Escuela Judicial que cita el texto</Label>
-										<Input
-											class="h-10 text-base"
-											id="oficioEscuela"
-											name="oficioEscuela"
-											bind:value={oficio}
-											placeholder={d1 ? 'EJO26-73 de 2026' : 'EJO26-73 del 21 de enero de 2026'}
-										/>
-									</div>
+								{#if citaOficio(opcion)}
+									{@render campoOficio()}
 								{:else}
 									<input type="hidden" name="oficioEscuela" value={oficio} />
 								{/if}

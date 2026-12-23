@@ -1,5 +1,5 @@
 import type { CargoFormato, Genero } from '@prisma/client';
-import { comoTitulo, nombreMes, palabras } from './redaccion';
+import { comoTitulo, conTildes, nombreMes, palabras } from './redaccion';
 
 /**
  * Agenda de la sesión de Sala del despacho 1: una fila por calificación, con la
@@ -63,7 +63,7 @@ export function cargoAgenda(e: Pick<EntradaAgenda, 'genero' | 'integral' | 'juzg
 		return { cargo: `${juez(e.genero)} ${conMunicipio}`, delJuzgado: false };
 	}
 	if (e.juzgado?.trim())
-		return { cargo: `${juez(e.genero)} ${titulo(e.juzgado.trim().replace(/^juzgado\s+\d+\s+/i, ''))}`, delJuzgado: true };
+		return { cargo: `${juez(e.genero)} ${titulo(conTildes(e.juzgado.trim()).replace(/^juzgado\s+\d+\s+/i, ''))}`, delJuzgado: true };
 	return { cargo: `${juez(e.genero)} [Pendiente: cargo en carrera]`, delJuzgado: false };
 }
 

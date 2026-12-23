@@ -42,9 +42,21 @@ type Notificador {
 /// Quién preside la sala y firma los formatos de calificación integral. Un solo registro;
 /// lo configura un administrador. El ponente de cada despacho está en DespachoSeccional.
 model FirmasCalificacion {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  presidente  String?
-  actualizado DateTime @updatedAt
+  id             String          @id @default(auto()) @map("_id") @db.ObjectId
+  presidente     String?
+  /// Oficio de la Escuela Judicial de cada periodo calificado. Lo configura un administrador
+  /// y lo toman las calificaciones de ese periodo que no tienen uno propio.
+  oficiosEscuela OficioEscuela[]
+  actualizado    DateTime        @updatedAt
+}
+
+/// Oficio de la Escuela Judicial que certifica los cursos de un periodo: el despacho 1 lo
+/// cita "EJO26-73 de 2026" y el despacho 2 "EJO26-73 del 21 de enero de 2026".
+type OficioEscuela {
+  periodo Int
+  /// p. ej. "EJO26-73".
+  numero  String
+  fecha   DateTime
 }
 
 model User {
@@ -413,4 +425,54 @@ model CalificacionDespacho {
   calificacionTotalFactorEficiencia Float
 
   @@unique([despachoId, calificacionId])
+}
+
+/// Control de calidad (factor calidad, art. 31): de un juez o de un empleado.
+enum TipoCalidad {
+  juez
+  empleado
+}
+
+/// Una providencia sorteada y revisada en el control de calidad del despacho 1: una fila del
+/// Excel "CONTROL CALIDAD" de la consejera, que ahora se digita en el sistema. El factor calidad
+/// de cada calificación (formularios y suma) y su cuadro anexo salen de aquí. Los textos se
+/// guardan como se digitan; `puntaje` y `fechaProvidencia` son los que se usan para calcular.
+model ProvidenciaCalidad {
+  id                  String      @id @default(auto()) @map("_id") @db.ObjectId
+  /// Año del control de calidad: el periodo que se califica.
+  periodo             Int
+  tipo                TipoCalidad
+  /// Para mostrar las filas en el orden en que se cargaron o digitaron.
+  orden               Int
+  funcionario         String
+  juzgado             String
+  categoria           String?
+  circuito            String?
+  numero              String?
+  proceso             String?
+  claseProceso        String?
+  providencia         String?
+  fechaProvidencia    DateTime?
+  /// La fecha tal como venía en el Excel cuando no era una fecha ("1y2/11/2025").
+  fechaTexto          String?
+  calificador         String?
+  magistrado          String?
+  semestre            String?
+  sorteo              String?
+  recibido            String?
+  /// "SI" si quedó pendiente de corrección: no cuenta hasta que su oficio diga OK.
+  pendiente           String?
+  paraCorregir        String?
+  requerimiento       String?
+  lista               String?
+  /// De 0 a 42. Sin puntaje, la providencia no cuenta.
+  puntaje             Float?
+  /// Lo que venía en la columna del puntaje cuando no era un número entre 0 y 42 ("R").
+  puntajeTexto        String?
+  observacion         String?
+  /// Oficio EXTCSJBOY con que llegó la corrección; termina en "OK" cuando ya llegó.
+  oficio              String?
+  requerimientoOficio String?
+  actualizadoPor      String?
+  actualizado         DateTime    @updatedAt
 }

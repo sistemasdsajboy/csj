@@ -18,7 +18,17 @@ import {
 	parrafosLibres,
 } from './motivacion';
 import { motivacionEficiencia, type DespachoEficiencia } from './motivacion-eficiencia';
-import { cifra, comoTitulo, enLetras, fechaLarga, letrasYCifra, letrasYCifraDelante, nombreDespacho, palabras } from './redaccion';
+import {
+	cifra,
+	comoTitulo,
+	conTildes,
+	enLetras,
+	fechaLarga,
+	letrasYCifra,
+	letrasYCifraDelante,
+	nombreDespacho,
+	palabras,
+} from './redaccion';
 
 const fecha = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -50,14 +60,29 @@ describe('redacción', () => {
 		// En la motivación, el número del juzgado se escribe como en ARGUMENTOS.
 		expect(nombreDespacho('JUZGADO 001 CIVIL MUNICIPAL DE TUNJA')).toBe('Juzgado Primero Civil Municipal de Tunja');
 		expect(nombreDespacho('JUZGADO 003 PENAL MUNICIPAL MIXTO DE CHIQUINQUIRA')).toBe(
-			'Juzgado Tercero Penal Municipal Mixto de Chiquinquira'
+			'Juzgado Tercero Penal Municipal Mixto de Chiquinquirá'
 		);
 		expect(nombreDespacho('JUZGADO 010 ADMINISTRATIVO DE TUNJA')).toBe('Juzgado Décimo Administrativo de Tunja');
 		expect(nombreDespacho('JUZGADO 011 ADMINISTRATIVO DE TUNJA')).toBe('Juzgado Once Administrativo de Tunja');
-		expect(nombreDespacho('TRIBUNAL ADMINISTRATIVO DE BOYACA')).toBe('Tribunal Administrativo de Boyaca');
+		expect(nombreDespacho('TRIBUNAL ADMINISTRATIVO DE BOYACA')).toBe('Tribunal Administrativo de Boyacá');
 		expect(comoTitulo('JUZGADO 001 PROMISCUO DE FAMILIA DEL CIRCUITO DE SANTA ROSA DE VITERBO')).toBe(
 			'Juzgado 001 Promiscuo de Familia del Circuito de Santa Rosa de Viterbo'
 		);
+	});
+
+	it('los nombres de los juzgados van con tilde, en mayúsculas o en forma de título', () => {
+		expect(conTildes('JUZGADO 003 PENAL MUNICIPAL CON FUNCION DE CONTROL DE GARANTIAS DE TUNJA')).toBe(
+			'JUZGADO 003 PENAL MUNICIPAL CON FUNCIÓN DE CONTROL DE GARANTÍAS DE TUNJA'
+		);
+		expect(conTildes('JUZGADO 001 PROMISCUO MUNICIPAL DE UMBITA')).toBe('JUZGADO 001 PROMISCUO MUNICIPAL DE ÚMBITA');
+		expect(conTildes('Juzgado Primero Promiscuo Municipal de Ramiriqui')).toBe('Juzgado Primero Promiscuo Municipal de Ramiriquí');
+		expect(conTildes('JUZGADO 001 PROMISCUO MUNICIPAL DE TOGÜI')).toBe('JUZGADO 001 PROMISCUO MUNICIPAL DE TOGÜÍ');
+		expect(conTildes('JUZGADO 001 DE PEQUENAS CAUSAS Y COMPETENCIA MULTIPLE DE TUNJA')).toBe(
+			'JUZGADO 001 DE PEQUEÑAS CAUSAS Y COMPETENCIA MÚLTIPLE DE TUNJA'
+		);
+		// Lo que ya tiene tilde o no la lleva, queda igual.
+		expect(conTildes('JUZGADO 001 DE FAMILIA DE CHIQUINQUIRÁ')).toBe('JUZGADO 001 DE FAMILIA DE CHIQUINQUIRÁ');
+		expect(conTildes('JUZGADO 001 PROMISCUO MUNICIPAL DE GUATEQUE')).toBe('JUZGADO 001 PROMISCUO MUNICIPAL DE GUATEQUE');
 	});
 
 	it('fechas sin correr el día por la zona horaria', () => {

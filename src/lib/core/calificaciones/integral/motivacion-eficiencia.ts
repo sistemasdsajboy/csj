@@ -7,11 +7,30 @@ export type DescuentoNovedad = { novedadId: string; dias: number; descripcion: s
 /** "un (1) día de", "seis (6) días de": la parte fija, que sale de la novedad. */
 export const prefijoDescuento = (dias: number) => `${letrasYCifraDelante(dias)} ${dias === 1 ? 'día' : 'días'} de`;
 
-/** Junta las novedades en una frase: "dos (2) días de ..., un (1) día de ... y ...". */
+const enLista = (partes: string[]) =>
+	partes.length <= 1 ? partes.join('') : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1];
+
+/** La descripción que arma el sistema: "vacaciones (del 01/07/2025 al 21/07/2025)" o "... (el 19/09/2025)". */
+const DESCRIPCION_DEL_SISTEMA = /^(.+?) \(((?:del \d{2}\/\d{2}\/\d{4} al \d{2}\/\d{2}\/\d{4})|(?:el \d{2}\/\d{2}\/\d{4}))\)$/;
+
+/**
+ * Junta las novedades en una frase. Las del mismo tipo van juntas, con sus días sumados y sus
+ * fechas en un solo paréntesis: "doce (12) días de vacaciones (del 01/01/2025 al 09/01/2025 y
+ * del 22/12/2025 al 31/12/2025) y un (1) día de incapacidad (el 17/10/2025)". Una descripción
+ * escrita a mano va sola, tal como quedó.
+ */
 export function fraseDeDescuentos(items: Pick<DescuentoNovedad, 'dias' | 'descripcion'>[]): string | null {
-	const partes = items.map((i) => `${prefijoDescuento(i.dias)} ${i.descripcion}`);
-	if (!partes.length) return null;
-	return partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1];
+	const grupos: { tipo: string | null; dias: number; fechas: string[] }[] = [];
+	for (const i of items) {
+		const m = DESCRIPCION_DEL_SISTEMA.exec(i.descripcion.trim());
+		const grupo = m ? grupos.find((g) => g.tipo === m[1]) : undefined;
+		if (grupo) {
+			grupo.dias += i.dias;
+			grupo.fechas.push(m![2]);
+		} else grupos.push(m ? { tipo: m[1], dias: i.dias, fechas: [m[2]] } : { tipo: null, dias: i.dias, fechas: [i.descripcion.trim()] });
+	}
+	const partes = grupos.map((g) => `${prefijoDescuento(g.dias)} ${g.tipo === null ? g.fechas[0] : `${g.tipo} (${enLista(g.fechas)})`}`);
+	return partes.length ? enLista(partes) : null;
 }
 
 /**

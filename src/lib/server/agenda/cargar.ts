@@ -1,4 +1,5 @@
 import { claveFecha, filaAgenda, type EntradaAgenda } from '$lib/core/calificaciones/integral/agenda';
+import { conTildes } from '$lib/core/calificaciones/integral/redaccion';
 import { db } from '$lib/server/db-client';
 
 /** El despacho seccional cuya agenda se arma: la plantilla es la de su consejera ponente. */
@@ -20,7 +21,7 @@ export async function calificacionesDeLaAgenda() {
 			integral: true,
 			funcionario: { select: { nombre: true, genero: true } },
 			despachoSeccional: { select: { numero: true } },
-			calificaciones: { select: { diasLaborados: true, despacho: { select: { nombre: true } } } },
+			calificaciones: { select: { diasLaborados: true, despachoId: true, despacho: { select: { nombre: true } } } },
 		},
 	});
 	return cps.map((cp) => {
@@ -35,6 +36,12 @@ export async function calificacionesDeLaAgenda() {
 			numeroDespacho: cp.despachoSeccional?.numero ?? null,
 		};
 		const fechaSala = cp.integral?.fechaSala ?? null;
+		// Los juzgados calificados: los que tienen días laborados (o todos, si ninguno tiene).
+		const conDias = cp.calificaciones.filter((c) => c.diasLaborados > 0);
+		const juzgados = (conDias.length ? conDias : cp.calificaciones).map((c) => ({
+			despachoId: c.despachoId,
+			nombre: conTildes(c.despacho.nombre),
+		}));
 		return {
 			id: cp.id,
 			estado: cp.estado,
@@ -42,6 +49,9 @@ export async function calificacionesDeLaAgenda() {
 			fecha: fechaSala ? claveFecha(fechaSala) : null,
 			fechaSala,
 			fila: filaAgenda(entrada),
+			funcionario: cp.funcionario.nombre,
+			juzgados,
+			integral: cp.integral,
 		};
 	});
 }

@@ -1,7 +1,7 @@
 import PizZip from 'pizzip';
 import { describe, expect, it } from 'vitest';
 import { datosDocumento, type EntradaDocumento } from '$lib/core/calificaciones/integral/documento';
-import { disposicionArchivo, generarFormatoIntegral } from './generar';
+import { disposicionArchivo, estiloParrafoDespacho1, generarFormatoIntegral } from './generar';
 
 const fecha = (s: string) => new Date(`${s}T00:00:00Z`);
 const textoDelDocx = (b: Buffer) => {
@@ -197,15 +197,59 @@ describe('generarFormatoIntegral', () => {
 			generarFormatoIntegral(datosDocumento(entrada({ redaccion: 'despacho1', integral: { ...integral, notifica } })))
 		);
 		expect(texto).not.toMatch(/[{}]/);
-		expect(texto).toContain('En Tunja, a los (ver correo electrónico) días del mes de noviembre de dos mil veintiséis (2026)');
+		// Al pie de la letra de sus formatos: "del año", "a la doctora NOMBRE- cédula..." y el día en cifras.
+		expect(texto).toMatch(
+			/En Tunja, a los \(ver correo electrónico\) días del mes de noviembre del año dos mil veintiséis \(2026\), se notifica personalmente (al doctor|a la doctora|al \(a la\) doctor \(a\)) NOMBRE DE PRUEBA APELLIDO PRUEBA- cédula de ciudadanía No\. 12345678, el presente acto administrativo proferido por el Consejo Seccional de la Judicatura de Boyacá y Casanare, el día 13 del mes de noviembre de dos mil veintiséis \(2026\)\./
+		);
+		expect(texto).not.toContain('identificad');
 		expect(texto).toContain('ante el Consejo Seccional de la Judicatura de Boyacá y Casanare y el de apelación');
-		expect(texto).toContain('NOMBRE DE PRUEBA APELLIDO PRUEBA');
-		expect(texto).toContain('C.C. No. 12345678 de ___________________');
+		expect(texto).toContain('C.C. No. 12345678__ de _______________');
 		expect(texto).toContain('NOMBRE DE QUIEN NOTIFICA – SECRETARIA - (Por Correo Electrónico)');
 		expect(texto).toContain('C.C. No. 1000000 de Tunja - Boyacá');
 		expect(texto).toContain('Nombre: NOMBRE DE PRUEBA APELLIDO PRUEBA');
 		expect(texto).toContain('Nombre: NOMBRE DE QUIEN NOTIFICA - Secretaria');
 		expect(texto).toContain('AAA/BBB/ Aprobada en sesión del día 13 del mes de noviembre de 2026');
+	});
+
+	it('la motivación del despacho 1 sale con la letra y los espacios de sus formatos; el resto no cambia', () => {
+		const datos = datosDocumento(entrada({ redaccion: 'despacho1' }));
+		const xmlDe = (b: Buffer) => new PizZip(b).file('word/document.xml')!.asText();
+		const normal = xmlDe(generarFormatoIntegral(datos));
+		const d1 = xmlDe(generarFormatoIntegral(datos, { despacho1: true }));
+		const marcados = (xml: string, sz: number) => xml.split(`<w:w w:val="100"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`).length - 1;
+		expect(marcados(normal, 20)).toBeGreaterThan(0);
+		// Garamond 8, sin rastro de Arial 10 en la motivación.
+		expect(marcados(d1, 16)).toBe(marcados(normal, 20));
+		expect(marcados(d1, 20)).toBe(0);
+		expect(d1).toContain('<w:rFonts w:ascii="Garamond" w:hAnsi="Garamond" w:cs="Arial"/><w:w w:val="100"/>');
+		// Justificado, a renglón seguido y 6 puntos antes de cada párrafo.
+		expect(d1).toContain('<w:spacing w:before="120" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="both"/>');
+		expect(d1).not.toContain('w:line="264"');
+		// La ponente, centrada.
+		const ponente = d1.slice(d1.lastIndexOf('<w:p ', d1.indexOf('Consejera Ponente')), d1.indexOf('Consejera Ponente'));
+		expect(ponente).toContain('<w:jc w:val="center"/>');
+		// Fuera de la motivación y la línea de la ponente, todo igual.
+		const fuera = (xml: string) => xml.replace(/<w:p[ >](?:(?!<\/w:p>)[\s\S])*?(<w:w w:val="100"\/>|Consejera Ponente)[\s\S]*?<\/w:p>/g, '');
+		expect(fuera(d1)).toBe(fuera(normal));
+	});
+
+	it('despacho 1: los espacios y centrados de cada párrafo, como en sus formatos', () => {
+		const e = (t: string, a = '') => estiloParrafoDespacho1(t, a);
+		expect(e('FACTOR CALIDAD')).toEqual({ antes: 120, centrado: false, tamano: 16, subrayado: false });
+		expect(e('Total subfactores RESPUESTA EFECTIVA: 28,48.').antes).toBe(240);
+		expect(e('TOTAL FACTOR EFICIENCIA O RENDIMIENTO: 39,20.').antes).toBe(240);
+		// Un juzgado solo: el encabezado con su período va justificado, como un título más.
+		expect(e('JUZGADO 002 CIVIL MUNICIPAL DE CHIQUINQUIRÁ: Período 01/01/2025 - 31/12/2025')).toMatchObject({ centrado: false, tamano: 16 });
+		// Varios juzgados.
+		expect(e('SITUACIONES ADMINISTRATIVAS')).toMatchObject({ centrado: true, tamano: 18 });
+		expect(e('Durante el período a evaluar la funcionaria…', 'SITUACIONES ADMINISTRATIVAS').antes).toBe(240);
+		expect(e('JUZGADO 002 CIVIL MUNICIPAL DE CHIQUINQUIRÁ:')).toMatchObject({ antes: 360, centrado: true, tamano: 18 });
+		expect(e('Período 01/09/2023 - 31/12/2023')).toMatchObject({ antes: 0, centrado: true, tamano: 18 });
+		expect(e('FACTOR CALIDAD', 'Período 01/09/2023 - 31/12/2023').antes).toBe(240);
+		// Los subfactores en mayúscula no son juzgados: van justificados.
+		expect(e('SUBFACTOR CONTROL DE GARANTÍAS:')).toMatchObject({ antes: 120, centrado: false, tamano: 16 });
+		expect(e('PUNTAJE PONDERADO FACTORES:')).toMatchObject({ antes: 240, centrado: true, tamano: 16 });
+		expect(e('PUNTAJE PONDERADO FACTOR CALIDAD: 40,44')).toMatchObject({ antes: 240, subrayado: true });
 	});
 });
 

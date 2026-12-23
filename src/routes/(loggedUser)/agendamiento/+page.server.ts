@@ -1,7 +1,10 @@
 import { claveFecha } from '$lib/core/calificaciones/integral/agenda';
 import { fechaLarga } from '$lib/core/calificaciones/integral/redaccion';
+import { exigirRol } from '$lib/server/acceso';
 import { calificacionesDeLaAgenda, esClaveFecha } from '$lib/server/agenda/cargar';
-import type { PageServerLoad } from './$types';
+import { leerSeleccion, llenarCalidad, propuestasDeCalidad } from '$lib/server/agenda/control-calidad';
+import { fail } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Agendamiento del despacho 1: las fechas de sesión de Sala que tienen calificaciones y, para
@@ -48,3 +51,27 @@ export const load = (async ({ url }) => {
 		periodoSinFecha,
 	};
 }) satisfies PageServerLoad;
+
+/** Quienes digitan la calificación integral: los mismos que pueden llenar la calidad desde el archivo. */
+const ROLES_QUE_DIGITAN = ['reviewer', 'admin'] as const;
+
+export const actions = {
+	/** Muestra lo que el control de calidad del sistema da para cada calificación de la sesión, sin guardar nada. */
+	revisarCalidad: async ({ request, locals }) => {
+		exigirRol(locals, ...ROLES_QUE_DIGITAN);
+		const fecha = String((await request.formData()).get('fecha') ?? '');
+		if (!esClaveFecha(fecha)) return fail(400, { errorCalidad: 'Elija primero la fecha de la sesión de Sala.' });
+		const filas = await propuestasDeCalidad(fecha);
+		if (!filas.length) return fail(400, { errorCalidad: 'No hay calificaciones con esa fecha de la sala.' });
+		return { calidad: { fecha, fechaTexto: fechaLarga(new Date(`${fecha}T00:00:00Z`)), filas } };
+	},
+
+	/** Guarda la calidad de las calificaciones que se marcaron en la revisión. */
+	llenarCalidad: async ({ request, locals }) => {
+		exigirRol(locals, ...ROLES_QUE_DIGITAN);
+		const r = leerSeleccion((await request.formData()).get('seleccion'));
+		if (!r.success) return fail(400, { errorCalidad: 'No hay calificaciones marcadas o los datos no son válidos.' });
+		const { llenadas, omitidas } = await llenarCalidad(r.data);
+		return { llenadas, omitidas };
+	},
+} satisfies Actions;

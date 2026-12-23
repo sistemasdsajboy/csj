@@ -96,7 +96,12 @@ def parrafo_tras(elemento, texto, rpr=None, negrita=None, justificado=False):
 
 
 def letra(negrita):
-    """Arial 10, como el resto del formulario (sin esto, la motivación salía en la letra por defecto, más pequeña)."""
+    """
+    Arial 10, como el resto del formulario (sin esto, la motivación salía en la letra por
+    defecto, más pequeña). El despacho 1 la escribe en Arial 8: la escala de caracteres al
+    100 % (`w:w`, sin efecto visible) marca estos runs para que el servidor les cambie el
+    tamaño sin tocar el resto del formulario (ver `generarFormatoIntegral`).
+    """
     rpr = OxmlElement('w:rPr')
     fuentes = OxmlElement('w:rFonts')
     for atributo in ('w:ascii', 'w:hAnsi', 'w:cs'):
@@ -105,6 +110,9 @@ def letra(negrita):
     if negrita:
         rpr.append(OxmlElement('w:b'))
         rpr.append(OxmlElement('w:bCs'))
+    escala = OxmlElement('w:w')
+    escala.set(qn('w:val'), '100')
+    rpr.append(escala)
     for etiqueta in ('w:sz', 'w:szCs'):
         tam = OxmlElement(etiqueta)
         tam.set(qn('w:val'), '20')
@@ -313,7 +321,93 @@ def main(origen):
     for el in elementos[i_notif + 1 :]:
         if el is not sect:
             cuerpo.remove(el)
-    ancla = parrafo_tras(t_notif._tbl, '')
+    # 8. La notificación del despacho 1 es la de los formatos de la consejera ponente (letra 8,
+    #    "del año", "a la doctora NOMBRE- cédula de ciudadanía No.", el día en cifras y sus
+    #    firmas). Va en otra tabla con la misma estructura y sale una u otra según el despacho
+    #    ({#notifDespacho1}); las marcas van solas en su párrafo y docxtemplater las quita.
+    rpr_notif = formato_de(celda(t_notif, 1, 0).paragraphs[1])
+    t_d1 = copy.deepcopy(t_notif._tbl)
+    filas_d1 = t_d1.findall(qn('w:tr'))
+
+    def rehacer(fila, columna, textos, interlineado=False):
+        """Deja la celda con los párrafos de su formato, en Arial 8, justificados."""
+        tc = filas_d1[fila].findall(qn('w:tc'))[columna]
+        for p in tc.findall(qn('w:p')):
+            tc.remove(p)
+        for texto in textos:
+            p = OxmlElement('w:p')
+            ppr = OxmlElement('w:pPr')
+            if interlineado:
+                sp = OxmlElement('w:spacing')
+                sp.set(qn('w:line'), '240')
+                sp.set(qn('w:lineRule'), 'auto')
+                ppr.append(sp)
+            # Las sangrías de sus formatos: 0,5 cm a la izquierda en toda la tabla y 0,25 cm
+            # a la derecha en el texto de la notificación.
+            ind = OxmlElement('w:ind')
+            ind.set(qn('w:left'), '283')
+            if interlineado:
+                ind.set(qn('w:right'), '142')
+            ind.set(qn('w:firstLine'), '1')
+            ppr.append(ind)
+            jc = OxmlElement('w:jc')
+            jc.set(qn('w:val'), 'both')
+            ppr.append(jc)
+            rpr = copy.deepcopy(rpr_notif) if rpr_notif is not None else OxmlElement('w:rPr')
+            for viejo in rpr.findall(qn('w:sz')) + rpr.findall(qn('w:szCs')):
+                rpr.remove(viejo)
+            for etiqueta in ('w:sz', 'w:szCs'):
+                sz = OxmlElement(etiqueta)
+                sz.set(qn('w:val'), '16')
+                rpr.append(sz)
+            # También los renglones vacíos en 8, como en sus formatos (si no, quedan en 12).
+            ppr.append(copy.deepcopy(rpr))
+            p.append(ppr)
+            r = OxmlElement('w:r')
+            r.append(rpr)
+            t = OxmlElement('w:t')
+            t.text = texto
+            t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+            r.append(t)
+            p.append(r)
+            tc.append(p)
+
+    rehacer(
+        1,
+        0,
+        [
+            '',
+            'En {notifLugar} a los {notifDias} días del mes de {notifMes} del año dos mil {notifAnioLetras} ({notifAnio}), '
+            'se notifica personalmente {alDoctor} {nombreMayusculas}- cédula de ciudadanía No. {cedula}, el presente acto '
+            'administrativo proferido por el Consejo Seccional de la Judicatura de Boyacá y Casanare, el día {proferidoDiaNum} '
+            'del mes de {proferidoMes} de dos mil {proferidoAnio} ({proferidoAnioNum}).',
+            '',
+            'Se hace saber {alInteresado} que contra este acto administrativo procede el recurso de reposición ante el Consejo '
+            'Seccional de la Judicatura de Boyacá y Casanare y el de apelación, para ante el Consejo Superior de la Judicatura, de '
+            'los cuales podrá hacer uso por escrito, en esta diligencia de notificación o dentro de los diez (10) días siguientes. '
+            'Se deja constancia de que, con el fin de dar cumplimiento a lo ordenado en el artículo 67 del Código de Procedimiento '
+            'Administrativo y de lo Contencioso Administrativo, se entrega {alNotificado} copia íntegra, auténtica y gratuita del '
+            'presente acto administrativo. ',
+            '',
+        ],
+        interlineado=True,
+    )
+    rehacer(2, 0, ['{firmaNotificado},', '{firmaNotificadoNombre}', '', '_____________________________________', ''])
+    rehacer(2, 1, ['Quien notifica, ', '{quienNotificaFirma}', '___________________________________________________'])
+    rehacer(3, 0, ['C.C. No. {ccNotificado}__ de _______________'])
+    rehacer(3, 1, ['C.C. No. {ccNotifica} de{ccNotificaDe}'])
+    rehacer(4, 0, ['Nombre: {nombreNotificado}', ' '])
+    rehacer(4, 1, ['Nombre: {nombreNotifica}'])
+
+    antes = OxmlElement('w:p')
+    t_notif._tbl.addprevious(antes)
+    escribir(Paragraph(antes, None), '{^notifDespacho1}')
+    marca = parrafo_tras(t_notif._tbl, '{/notifDespacho1}')
+    marca = parrafo_tras(marca, '{#notifDespacho1}')
+    marca.addnext(t_d1)
+    fin = parrafo_tras(t_d1, '{/notifDespacho1}')
+
+    ancla = parrafo_tras(fin, '')
     ancla = parrafo_tras(ancla, '')
     # La frase cambia con la redacción de cada despacho (ver `aprobadaEn` en datosDocumento).
     parrafo_tras(ancla, '{iniciales} {aprobadaEn}', formato_de(celda(t_notif, 1, 0).paragraphs[1]))

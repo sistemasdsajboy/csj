@@ -113,6 +113,38 @@ export const comoTitulo = (texto: string) =>
 		.map((p, i) => (i > 0 && CONECTORES.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
 		.join(' ');
 
+/**
+ * Palabras de los nombres de los juzgados que SIERJU escribe sin tilde (municipios de Boyacá y
+ * Casanare, y las palabras del tipo de juzgado). En los actos van con tilde.
+ */
+const CON_TILDE: Record<string, string> = Object.fromEntries(
+	(
+		'BELÉN BETÉITIVA BOGOTÁ BOYACÁ CHIQUINQUIRÁ CHÍQUIZA CHIVATÁ CIÉNAGA CIÉNEGA COLÓN CÓMBITA CÚCUTA CUÍTIVA ' +
+		'EJECUCIÓN FUNCIÓN GÁMEZA GARANTÍAS GUAYATÁ JOSÉ MARIPÍ MONGUÍ MONIQUIRÁ MÚLTIPLE NUNCHÍA OICATÁ OROCUÉ ' +
+		'PÁEZ PEQUEÑAS RAMIRIQUÍ RÁQUIRA RESTITUCIÓN RÍO SABOYÁ SÁCHICA SAMACÁ SECCIÓN SOATÁ SOFÍA SORACÁ ' +
+		'SOTAQUIRÁ SUSACÓN SUTAMARCHÁN TÁMARA TIBANÁ TINJACÁ TOGÜÍ TÓPAGA TURMEQUÉ ÚMBITA'
+	)
+		.split(' ')
+		.map((p) => [sinTildes(p), p])
+);
+
+function sinTildes(p: string) {
+	return p.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * "JUZGADO 001 PROMISCUO MUNICIPAL DE RAMIRIQUI" → "... DE RAMIRIQUÍ"; respeta mayúsculas y
+ * minúsculas ("Ramiriqui" → "Ramiriquí"). Solo para nombres de juzgados.
+ */
+export const conTildes = (texto: string) =>
+	texto.normalize('NFC').replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+/g, (p) => {
+		const t = CON_TILDE[sinTildes(p.toUpperCase())];
+		if (!t) return p;
+		if (p === p.toUpperCase()) return t;
+		if (p === p.toLowerCase()) return t.toLowerCase();
+		return t.charAt(0) + t.slice(1).toLowerCase();
+	});
+
 const ORDINALES = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo'];
 
 /**
@@ -121,7 +153,7 @@ const ORDINALES = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sex
  * de Tunja". Del 11 en adelante, el número en letras: "Juzgado Once Administrativo...".
  */
 export const nombreDespacho = (nombre: string) =>
-	comoTitulo(nombre).replace(/^Juzgado 0*(\d+)(?= )/, (todo, n: string) => {
+	comoTitulo(conTildes(nombre)).replace(/^Juzgado 0*(\d+)(?= )/, (todo, n: string) => {
 		const k = Number(n);
 		if (!k) return todo;
 		const palabra = k <= 10 ? ORDINALES[k] : enLetras(k);

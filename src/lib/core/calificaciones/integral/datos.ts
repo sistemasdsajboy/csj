@@ -5,7 +5,7 @@ import { descartarAsientosDeCierre } from '../asiento-de-cierre';
 import { CATEGORIAS_TUTELAS, esCategoria } from '../categorias';
 import { esDespachoDeGarantias } from '../generar-calificacion';
 import { fraseDeDescuentos, type DescuentoNovedad, type DespachoEficiencia, type SubfactorEficiencia } from './motivacion-eficiencia';
-import { fechaCorta } from './redaccion';
+import { conTildes, fechaCorta } from './redaccion';
 
 /**
  * Reúne desde la base lo que el formato de calificación integral toma del
@@ -46,8 +46,12 @@ export const descuentosDeNovedades = (novedades: NovedadDescuento[]): DescuentoN
 		.map((n) => ({
 			novedadId: n.id ?? '',
 			dias: diasDeLaMotivacion(n),
-			descripcion: `${TIPOS_NOVEDAD[n.type] ?? n.type} (del ${fechaCorta(n.from)} al ${fechaCorta(n.to)})`,
+			descripcion: `${TIPOS_NOVEDAD[n.type] ?? n.type} (${fechasDeNovedad(n.from, n.to)})`,
 		}));
+
+/** "el 19/09/2025" si es un solo día; si no, "del 01/07/2025 al 21/07/2025". */
+const fechasDeNovedad = (desde: Date, hasta: Date) =>
+	fechaCorta(desde) === fechaCorta(hasta) ? `el ${fechaCorta(desde)}` : `del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`;
 
 /** Frase propuesta para los días descontados, a partir de las novedades con días descontables. */
 export const fraseDescuentos = (novedades: NovedadDescuento[]): string | null => fraseDeDescuentos(descuentosDeNovedades(novedades));
@@ -177,7 +181,8 @@ export async function datosEficiencia(calificacionId: string) {
 		const a = cd.registroAudiencias;
 		despachos.push({
 			despachoId: cd.despachoId,
-			nombre: cd.despacho.nombre,
+			// SIERJU escribe los nombres sin tilde; en los actos van con tilde.
+			nombre: conTildes(cd.despacho.nombre),
 			especialidad: cd.despacho.tipoDespacho?.especialidad ?? null,
 			categoria: cd.despacho.tipoDespacho?.categoria ?? null,
 			desde: unico || !fechas.length ? new Date(Date.UTC(cp.periodo, 0, 1)) : new Date(Math.min(...fechas)),

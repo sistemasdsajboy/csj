@@ -14,7 +14,8 @@ export const GET: RequestHandler = async ({ params }) => {
 		error(400, 'El formato se descarga mientras la calificación está en revisión (borrador) o cuando ya está aprobada.');
 
 	const borrador = cp.estado !== 'aprobada';
-	const archivo = generarFormatoIntegral({ ...datosDocumento(entrada), borrador });
+	// El despacho 1 lleva la letra y los espacios de sus formatos.
+	const archivo = generarFormatoIntegral({ ...datosDocumento(entrada), borrador }, { despacho1: entrada.redaccion === 'despacho1' });
 	const nombre = `Calificacion integral ${cp.periodo} - ${entrada.funcionario.apellidos} ${entrada.funcionario.nombres}${borrador ? ' (borrador)' : ''}.docx`;
 
 	return new Response(new Uint8Array(archivo), {

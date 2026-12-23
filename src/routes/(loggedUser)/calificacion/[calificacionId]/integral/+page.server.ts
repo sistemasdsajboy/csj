@@ -31,7 +31,8 @@ import { prefijoDescuento } from '$lib/core/calificaciones/integral/motivacion-e
 import { conGenero } from '$lib/core/calificaciones/integral/redaccion';
 import { exigirRol } from '$lib/server/acceso';
 import { db } from '$lib/server/db-client';
-import { cargarEntrada, firmasConfiguradas } from '$lib/server/formato-integral/entrada';
+import { cargarEntrada, firmasConfiguradas, oficioConfigurado } from '$lib/server/formato-integral/entrada';
+import { oficioPropio } from '$lib/core/calificaciones/integral/oficio-escuela';
 import type { CalificacionIntegral, FactoresJuzgado, MotivacionEditada } from '@prisma/client';
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
@@ -46,9 +47,12 @@ import type { Actions, PageServerLoad } from './$types';
 
 const ROLES_QUE_DIGITAN = ['reviewer', 'admin'] as const;
 
-/** Lo último que se digitó en otra calificación del mismo despacho seccional, para no repetirlo. */
-async function sugerencias(despachoSeccionalId: string | null, periodo: number, excluir: string) {
-	if (!despachoSeccionalId) return {};
+/**
+ * Lo último que se digitó en otra calificación del mismo despacho seccional, para no repetirlo.
+ * El oficio de la Escuela Judicial: el configurado para el periodo; sin él, el de otra calificación.
+ */
+async function sugerencias(despachoSeccionalId: string | null, periodo: number, excluir: string, oficio: string | null) {
+	if (!despachoSeccionalId) return oficio ? { oficioEscuela: oficio } : {};
 	const otras = await db.calificacionPeriodo.findMany({
 		where: { despachoSeccionalId, id: { not: excluir }, integral: { isSet: true } },
 		select: { periodo: true, integral: true },
@@ -57,11 +61,11 @@ async function sugerencias(despachoSeccionalId: string | null, periodo: number, 
 	});
 	const de = <K extends 'iniciales' | 'oficioEscuela'>(k: K, mismoPeriodo = false) =>
 		otras.find((o) => o.integral?.[k]?.trim() && (!mismoPeriodo || o.periodo === periodo))?.integral?.[k] ?? null;
-	return { iniciales: de('iniciales'), oficioEscuela: de('oficioEscuela', true) };
+	return { iniciales: de('iniciales'), oficioEscuela: oficio ?? de('oficioEscuela', true) };
 }
 
 export const load = (async ({ params, locals }) => {
-	const { cp, funcionario, entrada } = await cargarEntrada(params.calificacionId);
+	const { cp, funcionario, entrada, oficio } = await cargarEntrada(params.calificacionId);
 	const factores = factoresDe(entrada);
 	const despachosSeccionales = await db.despachoSeccional.findMany({
 		select: { id: true, nombre: true, numero: true },
@@ -114,7 +118,9 @@ export const load = (async ({ params, locals }) => {
 			juzgado: g.juzgado,
 			descuentos: g.descuentos.map((n) => ({ ...n, prefijo: prefijoDescuento(n.dias) })),
 		})),
-		sugerencias: await sugerencias(cp.despachoSeccionalId, cp.periodo, cp.id),
+		sugerencias: await sugerencias(cp.despachoSeccionalId, cp.periodo, cp.id, oficio),
+		// El oficio de la Escuela Judicial configurado para el periodo (Configuración, Firmas).
+		oficioConfigurado: oficio,
 		// Mientras se digita, las firmas configuradas (las que se guardan; sin configurar, lo que ya
 		// tenía); en otro estado, las que quedaron guardadas.
 		firmas: {
@@ -251,6 +257,10 @@ export const actions = {
 		if (despachoSeccionalId && !elegido) return fail(400, { error: 'El despacho que califica no existe.' });
 		// Cada despacho seccional tiene su redacción; los textos se comparan con los de ese despacho.
 		const redaccion = redaccionDe(cp.despachoSeccional?.numero ?? elegido?.numero);
+		// Oficio de la Escuela Judicial: vacío, el configurado para el periodo. Los textos se comparan con
+		// el que van a citar; se guarda solo si difiere del configurado (así sigue la configuración).
+		const oficioDelPeriodo = await oficioConfigurado(cp.periodo, redaccion);
+		d.oficioEscuela = d.oficioEscuela?.trim() || oficioDelPeriodo;
 
 		// Periodo calificado: la fecha del año completo se guarda vacía, que es el predeterminado.
 		const inicioAnio = Date.UTC(cp.periodo, 0, 1);
@@ -411,7 +421,7 @@ export const actions = {
 							provisionalidad,
 							...general,
 							juzgados,
-							oficioEscuela: d.oficioEscuela,
+							oficioEscuela: oficioPropio(d.oficioEscuela, oficioDelPeriodo),
 							publicacionesPuntaje: d.publicacionesPuntaje,
 							calidadMotivacion: editada('calidad', d.calidadMotivacion, d.calidadMotivacionBase),
 							organizacionMotivacion: editada('organizacion', d.organizacionMotivacion, d.organizacionMotivacionBase),

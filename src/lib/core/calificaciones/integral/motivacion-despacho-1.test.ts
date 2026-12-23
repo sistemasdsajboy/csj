@@ -147,10 +147,13 @@ describe('calificación del despacho 1 en el formato', () => {
 		expect(s[3].parrafos).toEqual(['La funcionaria no presentó publicaciones para la evaluación de este factor.']);
 	});
 
-	it('no pide la fecha de la visita ni el oficio: su texto no los cita', () => {
-		const avisos = revisarCompletitud(entrada()).join(' ');
-		expect(avisos).not.toContain('fecha de la visita');
-		expect(avisos).not.toContain('oficio');
+	it('no pide la fecha de la visita; el oficio sí, porque lo cita el formulario de organización', () => {
+		const falta = 'Falta el oficio de la Escuela Judicial que cita el formulario de organización: se configura en Configuración, Firmas.';
+		expect(revisarCompletitud(entrada()).join(' ')).not.toContain('fecha de la visita');
+		expect(revisarCompletitud(entrada())).toContain(falta);
+		expect(revisarCompletitud(entrada({ organizacionOpcion: 'completo' }))).toContain(falta);
+		expect(revisarCompletitud(entrada({ oficioEscuela: 'EJO26-73 de 2026' }))).not.toContain(falta);
+		expect(revisarCompletitud(entrada({ organizacionOpcion: 'otro', organizacionPuntaje: 10 }))).not.toContain(falta);
 	});
 
 	it('quién notifica: avisa si falta y si la configuración cambió después de guardar', () => {
@@ -171,7 +174,7 @@ describe('calificación del despacho 1 en el formato', () => {
 
 	it('avisa si la especialidad elegida no es la que corresponde a los datos', () => {
 		const e = entrada({ plantillasEficiencia: [{ despachoId: juzgado.despachoId!, plantilla: 'promiscuoOral' }] });
-		expect(revisarCompletitud(e).join(' ')).toContain('se eligió la redacción "Promiscuo municipal oral"');
+		expect(revisarCompletitud(e).join(' ')).toContain('se eligió la redacción "Promiscuo oral"');
 		expect(revisarCompletitud(entrada()).join(' ')).not.toContain('se eligió la redacción');
 	});
 

@@ -48,6 +48,9 @@
 		<div class="flex grow flex-wrap gap-x-3 gap-y-1 sm:justify-end">
 			<a href="/calificaciones" class={cn({ 'text-sky-800 underline': !url.pathname.startsWith('/calificaciones') })}> Calificaciones </a>
 			<a href="/agendamiento" class={cn({ 'text-sky-800 underline': !url.pathname.startsWith('/agendamiento') })}> Agendamiento </a>
+			<a href="/control-calidad" class={cn({ 'text-sky-800 underline': !url.pathname.startsWith('/control-calidad') })}>
+				Control de calidad
+			</a>
 			<a
 				href="/turnos"
 				class={cn({ 'text-sky-800 underline': !url.pathname.startsWith('/turnos') })}
