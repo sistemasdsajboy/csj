@@ -1,5 +1,6 @@
 import { exigirRol } from '$lib/server/acceso';
 import { db } from '$lib/server/db-client';
+import { textoOficio } from '$lib/core/calificaciones/integral/oficio-escuela';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -8,10 +9,20 @@ import type { Actions, PageServerLoad } from './$types';
  * cada despacho que califica y quien preside la sala; y, por despacho, quién
  * notifica por correo electrónico (con él, la notificación del formato sale
  * llena). Cada calificación toma lo configurado al guardarse.
+ *
+ * También el oficio de la Escuela Judicial de cada periodo: lo toman todas las
+ * calificaciones del periodo que no tienen uno propio, sin digitarlo en cada una.
  */
 
 const MAXIMO = 200;
 const MAXIMO_CEDULA = 30;
+const MAXIMO_OFICIO = 60;
+
+/** Los periodos que tienen calificaciones, más los que ya tienen oficio configurado, del más reciente al más antiguo. */
+async function periodos(configurados: number[]) {
+	const conCalificacion = await db.calificacionPeriodo.findMany({ distinct: ['periodo'], select: { periodo: true } });
+	return [...new Set([...conCalificacion.map((c) => c.periodo), ...configurados])].sort((a, b) => b - a);
+}
 
 /** Lo último que se digitó a mano en una calificación, para tenerlo a la vista al configurar por primera vez. */
 async function ultimosUsados() {
@@ -34,10 +45,21 @@ export const load = (async ({ locals }) => {
 			select: { id: true, nombre: true, numero: true, ponente: true, notifica: true },
 			orderBy: { numero: 'asc' },
 		}),
-		db.firmasCalificacion.findFirst({ select: { presidente: true } }),
+		db.firmasCalificacion.findFirst({ select: { presidente: true, oficiosEscuela: true } }),
 		ultimosUsados(),
 	]);
+	const oficios = firmas?.oficiosEscuela ?? [];
 	return {
+		oficios: (await periodos(oficios.map((o) => o.periodo))).map((periodo) => {
+			const o = oficios.find((x) => x.periodo === periodo);
+			return {
+				periodo,
+				numero: o?.numero ?? '',
+				fecha: o ? o.fecha.toISOString().slice(0, 10) : '',
+				comoLoCita: o ? { despacho1: textoOficio(o, 'despacho1'), despacho2: textoOficio(o, 'despacho2') } : null,
+			};
+		}),
+		maximoOficio: MAXIMO_OFICIO,
 		despachos: despachos.map((d) => ({ ...d, ultimoUsado: d.ponente ? null : usados.ponente(d.id) })),
 		presidente: firmas?.presidente ?? '',
 		presidenteUltimoUsado: firmas?.presidente ? null : usados.presidente,
@@ -72,7 +94,21 @@ export const actions = {
 		if (ponentes.some((p) => !p.notifica.nombre && (p.notifica.cargo || p.notifica.cedula || p.notifica.expedicion)))
 			return fail(400, { error: 'Para configurar quién notifica hace falta su nombre.' });
 
-		const actual = await db.firmasCalificacion.findFirst({ select: { id: true } });
+		// Oficio de la Escuela Judicial por periodo: los periodos salen de la base; número y fecha van juntos.
+		const actual = await db.firmasCalificacion.findFirst({ select: { id: true, oficiosEscuela: true } });
+		const oficiosEscuela: { periodo: number; numero: string; fecha: Date }[] = [];
+		for (const periodo of await periodos((actual?.oficiosEscuela ?? []).map((o) => o.periodo))) {
+			const numero = limpio(datos.get(`oficioNumero_${periodo}`));
+			const textoFecha = limpio(datos.get(`oficioFecha_${periodo}`));
+			if (!numero && !textoFecha) continue;
+			const fecha = /^\d{4}-\d{2}-\d{2}$/.test(textoFecha) ? new Date(`${textoFecha}T00:00:00.000Z`) : null;
+			if (!numero || !fecha || Number.isNaN(fecha.getTime()))
+				return fail(400, { error: `El oficio de la Escuela Judicial de ${periodo} necesita el número y la fecha.` });
+			if (numero.length > MAXIMO_OFICIO)
+				return fail(400, { error: `El número del oficio admite máximo ${MAXIMO_OFICIO} caracteres.` });
+			oficiosEscuela.push({ periodo, numero, fecha });
+		}
+
 		await db.$transaction([
 			...ponentes.map((p) =>
 				db.despachoSeccional.update({
@@ -92,13 +128,14 @@ export const actions = {
 				})
 			),
 			actual
-				? db.firmasCalificacion.update({ where: { id: actual.id }, data: { presidente: presidente || null } })
-				: db.firmasCalificacion.create({ data: { presidente: presidente || null } }),
+				? db.firmasCalificacion.update({ where: { id: actual.id }, data: { presidente: presidente || null, oficiosEscuela } })
+				: db.firmasCalificacion.create({ data: { presidente: presidente || null, oficiosEscuela } }),
 		]);
 		return {
 			success: true,
 			mensaje:
-				'Firmas guardadas. Las calificaciones que aún no tienen firmas las toman de inmediato; las que ya tenían, cuando se vuelvan a guardar.',
+				'Firmas guardadas. Las calificaciones que aún no tienen firmas las toman de inmediato; las que ya tenían, cuando se vuelvan a guardar. ' +
+				'El oficio de la Escuela Judicial lo toman de inmediato todas las calificaciones del periodo que no citan otro.',
 		};
 	},
 } satisfies Actions;

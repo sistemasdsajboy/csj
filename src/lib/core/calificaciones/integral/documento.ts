@@ -1,5 +1,5 @@
 import type { CalificacionIntegral, Genero, MotivacionEditada, Notificador } from '@prisma/client';
-import { calcularIntegral, erroresFactores, notaCalidad, puntajeOrganizacion, type ResultadoIntegral } from './integral';
+import { calcularIntegral, erroresFactores, esOpcionOrganizacion, notaCalidad, puntajeOrganizacion, type ResultadoIntegral } from './integral';
 import { motivacionEficienciaDespacho1, PLANTILLAS_DESPACHO_1, plantillaDe, plantillaSugerida } from './eficiencia-despacho-1';
 import { comoTexto, mismoTexto, motivacionesPredeterminadas, parrafosLibres, type FactorEditable } from './motivacion';
 import { motivacionesPredeterminadasDespacho1 } from './motivacion-despacho-1';
@@ -386,6 +386,9 @@ function datosNotificacion(e: EntradaDocumento, n: Notificador | null, sala: Dat
 	const cargo = n?.cargo?.trim() ?? '';
 	const despacho1 = e.redaccion === 'despacho1';
 	return {
+		// El despacho 1 usa la notificación de sus formatos (otra tabla de la plantilla).
+		notifDespacho1: despacho1,
+		nombreMayusculas: nombre,
 		notifLugar: n ? 'Tunja,' : '___________________________',
 		// En blanco, con los mismos espacios del formato oficial ("a los  _______________  (____)  días").
 		notifDias: n ? '(ver correo electrónico)' : ' _______________  (____) ',
@@ -454,7 +457,11 @@ export function revisarCompletitud(e: EntradaDocumento): string[] {
 	const d2 = e.redaccion === 'despacho2';
 	if (d2 && i?.organizacionOpcion && !i.organizacionFechaVisita) avisos.push('Falta la fecha de la visita de organización del trabajo.');
 	if (d2 && (i?.organizacionOpcion === 'sinEscuela' || i?.organizacionOpcion === 'sinAmbos') && !i.oficioEscuela?.trim())
-		avisos.push('Falta el oficio de la Escuela Judicial que citan los textos 3 y 4 de organización.');
+		avisos.push('Falta el oficio de la Escuela Judicial que citan los textos 3 y 4 de organización: se configura en Configuración, Firmas.');
+	// Despacho 1: el formulario de organización cita el oficio con todos los puntajes predeterminados.
+	const opcionesD1 = varios ? (i?.juzgados ?? []).map((j) => j.organizacionOpcion) : [i?.organizacionOpcion];
+	if (d1 && opcionesD1.some((o) => esOpcionOrganizacion(o) && o !== 'otro') && !i?.oficioEscuela?.trim())
+		avisos.push('Falta el oficio de la Escuela Judicial que cita el formulario de organización: se configura en Configuración, Firmas.');
 	if (!e.redaccion && !i?.motivacionLibre?.trim()) avisos.push('Falta la motivación de la evaluación.');
 	// Despacho 2: con "Otro" hay que escribir la motivación del puntaje (en el despacho 1 la frase es la misma para todos).
 	if (d2 && i?.organizacionOpcion === 'otro' && !i.organizacionMotivacion?.texto.trim())

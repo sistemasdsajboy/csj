@@ -13,7 +13,7 @@
 		<h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">Firmas del formato integral</h2>
 		<p class="text-slate-600 dark:text-slate-300">
 			Quién firma los formatos de calificación integral. Una calificación que aún no tiene firmas las toma de aquí de inmediato; una que ya
-			las tenía, cuando se vuelve a guardar.
+			las tenía, cuando se vuelve a guardar. Al final está el oficio de la Escuela Judicial de cada periodo.
 		</p>
 	</div>
 
@@ -132,6 +132,40 @@
 								/>
 							</div>
 						</div>
+					</div>
+				{/each}
+			</section>
+
+			<section class="space-y-4">
+				<h3 class="font-semibold">Oficio de la Escuela Judicial de cada periodo</h3>
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					El oficio con el que la Escuela Judicial "Rodrigo Lara Bonilla" certifica los cursos del periodo. Se digita una sola vez y lo toman
+					todas las calificaciones del periodo; en una calificación solo se cambia si cita otro oficio.
+				</p>
+				{#each data.oficios as o (o.periodo)}
+					<div class="space-y-2 rounded-md border p-3">
+						<div class="text-sm font-medium">Periodo calificado {o.periodo}</div>
+						<div class="grid gap-3 md:grid-cols-2">
+							<div class="space-y-1.5">
+								<Label for={`oficioNumero_${o.periodo}`}>Número del oficio</Label>
+								<Input
+									id={`oficioNumero_${o.periodo}`}
+									name={`oficioNumero_${o.periodo}`}
+									value={o.numero}
+									maxlength={data.maximoOficio}
+									placeholder="EJO26-73"
+								/>
+							</div>
+							<div class="space-y-1.5">
+								<Label for={`oficioFecha_${o.periodo}`}>Fecha del oficio</Label>
+								<Input id={`oficioFecha_${o.periodo}`} name={`oficioFecha_${o.periodo}`} type="date" value={o.fecha} />
+							</div>
+						</div>
+						{#if o.comoLoCita}
+							<p class="text-sm text-slate-600 dark:text-slate-400">
+								El despacho 1 lo cita "{o.comoLoCita.despacho1}" y el despacho 2 "{o.comoLoCita.despacho2}".
+							</p>
+						{/if}
 					</div>
 				{/each}
 			</section>

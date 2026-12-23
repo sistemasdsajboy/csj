@@ -6,7 +6,7 @@ import { cantidad, cifra, enLetras, fechaCorta, palabras, type Palabras } from '
  * Motivación del factor eficiencia o rendimiento con la redacción del despacho 1:
  * los formatos por especialidad de la consejera ponente (ejecución de penas,
  * control de garantías, oral, oral y escrito, promiscuo oral y promiscuo oral y
- * escrito). Las cifras salen del cálculo guardado, igual que en el despacho 2
+ * escrito), y las plantillas armadas con sus párrafos (ver `Formato`). Las cifras salen del cálculo guardado, igual que en el despacho 2
  * (`motivacion-eficiencia.ts`); solo cambia la redacción.
  *
  * Qué subfactores aparecen lo deciden los datos, para que el texto siempre
@@ -17,15 +17,93 @@ import { cantidad, cifra, enLetras, fechaCorta, palabras, type Palabras } from '
  */
 
 export const PLANTILLAS_DESPACHO_1 = {
-	ejecucionPenas: 'Ejecución de penas',
-	garantias: 'Control de garantías',
-	oral: 'Oral, no promiscuo (p. ej. civil municipal)',
-	oralEscrito: 'Oral y escrito, no promiscuo (p. ej. familia)',
-	promiscuoOral: 'Promiscuo municipal oral',
+	oral: 'Oral no promiscuo: civil, laboral, administrativo',
+	oralEscrito: 'Oral y escrito no promiscuo: familia, civil',
+	promiscuoOral: 'Promiscuo oral',
 	promiscuoOralEscrito: 'Promiscuo oral y escrito',
+	penalOral: 'Penal oral de conocimiento',
+	penalOralEscrito: 'Penal del circuito oral y escrito',
+	penalSinGarantiasOralEscrito: 'Penal sin garantías oral y escrito',
+	penalMixto: 'Penal municipal con garantías',
+	garantias: 'Control de garantías',
+	garantiasEscrito: 'Control de garantías oral y escrito',
+	ejecucionPenas: 'Ejecución de penas',
 } as const;
 
 export type PlantillaDespacho1 = keyof typeof PLANTILLAS_DESPACHO_1;
+
+/**
+ * Los seis formatos de base de la consejera. Las plantillas penales tienen la estructura de uno
+ * de ellos y su propia redacción (`VARIANTES`); garantías oral y escrito, la de garantías.
+ */
+type Formato = 'ejecucionPenas' | 'garantias' | 'oral' | 'oralEscrito' | 'promiscuoOral' | 'promiscuoOralEscrito';
+
+/** Lo que los formatos penales de la consejera escriben distinto, al pie de la letra. */
+type Variante = {
+	seRealizo: string;
+	/** "atendidas: 63, audiencias aplazadas" (coma) o "atendidas: 63 - audiencias"; el puntaje en el mismo párrafo o aparte. */
+	audiencias: { coma: boolean; mismoParrafo: boolean };
+	/** La exclusión de la carga oral y la escritural, después de "procesos – ". */
+	excluyeOral?: string;
+	excluyeEscrito?: string;
+	ponderacion?: { conforme: string; juzgados: string };
+};
+
+const PENAL_ULTIMO_TRIMESTRE = 'sin contar los procesos ingresados durante el último trimestre';
+const PENAL_TUTELAS_EN_TERMINO =
+	`${PENAL_ULTIMO_TRIMESTRE}, ni las acciones de tutela y los incidentes de desacato, que al finalizar el período estén dentro de ` +
+	'los términos para ser fallados';
+const PENAL_ORAL_CON_ESCRITO =
+	`${PENAL_ULTIMO_TRIMESTRE}, ni los del área escritural y las tutelas, que se califican aparte conforme a lo establecido en el ` +
+	'artículo 104 del Acuerdo PSAA16-10618';
+const PENAL_ESCRITO =
+	`${PENAL_ULTIMO_TRIMESTRE}, las acciones de tutela y los incidentes de desacato que al finalizar el período estén dentro de los ` +
+	'términos para ser fallados, conforme lo establece el Acuerdo PSAA16-10618';
+
+/**
+ * Sus formatos "ORAL PENALES CTO", "ORAL PENALES CTO ORAL Y ESCRITO", "PENAL SIN GARANTIAS ORAL Y
+ * ESCRITO" y "ORAL PENALES MUNICIPALES CON GARANTIAS".
+ */
+const VARIANTES: Partial<Record<PlantillaDespacho1, Variante>> = {
+	penalOral: {
+		seRealizo: 'se realiza con',
+		audiencias: { coma: true, mismoParrafo: true },
+		excluyeOral: PENAL_TUTELAS_EN_TERMINO,
+	},
+	penalOralEscrito: {
+		seRealizo: 'se realiza con',
+		audiencias: { coma: false, mismoParrafo: true },
+		excluyeOral: PENAL_ORAL_CON_ESCRITO,
+		excluyeEscrito: PENAL_ESCRITO,
+		ponderacion: { conforme: 'el artículo 104 del Acuerdo 16-10618', juzgados: 'Juzgados' },
+	},
+	penalSinGarantiasOralEscrito: {
+		seRealizo: 'se realizó con base en',
+		audiencias: { coma: true, mismoParrafo: true },
+		excluyeOral: PENAL_ORAL_CON_ESCRITO,
+		excluyeEscrito: PENAL_ESCRITO,
+		ponderacion: { conforme: 'el artículo 62 del Acuerdo 16-10618', juzgados: 'Juzgados' },
+	},
+	penalMixto: {
+		seRealizo: 'se realiza con',
+		audiencias: { coma: true, mismoParrafo: false },
+		excluyeOral:
+			`${PENAL_TUTELAS_EN_TERMINO} y el área de control de garantías que se califica aparte conforme a lo establecido en el ` +
+			'artículo 62 del Acuerdo PSAA16-10618',
+		ponderacion: { conforme: 'el Acuerdo 16-10618', juzgados: 'Juzgados Penales Municipales Mixtos' },
+	},
+};
+
+/**
+ * La redacción penal de la plantilla. Un penal oral con escritos se redacta como el del circuito
+ * oral y escrito; un penal mixto con escritos conserva la exclusión del promiscuo oral y escrito.
+ */
+function varianteDe(t: PlantillaDespacho1, d: DespachoEficiencia): Variante | undefined {
+	const escrito = tieneDatos(d.escrito);
+	if (t === 'penalOral' && escrito) return VARIANTES.penalOralEscrito;
+	if (t === 'penalMixto' && escrito) return { ...VARIANTES.penalMixto!, excluyeOral: undefined };
+	return VARIANTES[t];
+}
 
 // `Object.hasOwn` y no `in`: con `in`, "constructor" o "toString" pasarían por plantillas válidas.
 export const esPlantillaDespacho1 = (x: unknown): x is PlantillaDespacho1 =>
@@ -34,13 +112,53 @@ export const esPlantillaDespacho1 = (x: unknown): x is PlantillaDespacho1 =>
 const tieneDatos = (s: SubfactorEficiencia | null): s is SubfactorEficiencia =>
 	!!s && (s.cargaDespacho !== 0 || s.cargaFuncionario !== 0 || s.egreso !== 0 || s.total !== 0);
 
+const PENALES_DE_CONOCIMIENTO = new Set([
+	'Penal',
+	'PenalConocimiento',
+	'PenalAdolescentesConocimiento',
+	'PenalEspecializado',
+	'PenalEspecializadoExtincion',
+]);
+
 /** La especialidad que corresponde a los datos del juzgado; quien califica puede elegir otra. */
 export function plantillaSugerida(d: DespachoEficiencia): PlantillaDespacho1 {
 	if (d.especialidad === 'EjecucionPenas') return 'ejecucionPenas';
-	if (d.esGarantias) return 'garantias';
 	const escrito = tieneDatos(d.escrito);
+	if (d.esGarantias) return escrito ? 'garantiasEscrito' : 'garantias';
+	if (d.especialidad === 'PenalMixto') return 'penalMixto';
 	if (d.especialidad === 'Promiscuo') return escrito ? 'promiscuoOralEscrito' : 'promiscuoOral';
+	if (d.especialidad && PENALES_DE_CONOCIMIENTO.has(d.especialidad))
+		return !escrito ? 'penalOral' : d.categoria === 'Circuito' ? 'penalOralEscrito' : 'penalSinGarantiasOralEscrito';
 	return escrito ? 'oralEscrito' : 'oral';
+}
+
+/** El formato de la consejera con que se redacta cada plantilla (el penal mixto, según tenga escritos). */
+function formatoDe(t: PlantillaDespacho1, d: DespachoEficiencia): Formato {
+	switch (t) {
+		case 'penalOral':
+			return 'oral';
+		case 'penalOralEscrito':
+		case 'penalSinGarantiasOralEscrito':
+			return 'oralEscrito';
+		case 'penalMixto':
+			return tieneDatos(d.escrito) ? 'promiscuoOralEscrito' : 'promiscuoOral';
+		case 'garantiasEscrito':
+			return 'garantias';
+		default:
+			return t;
+	}
+}
+
+/** "Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los Juzgados ...". */
+function conformeCon(t: PlantillaDespacho1, d: DespachoEficiencia): string {
+	const v = varianteDe(t, d)?.ponderacion;
+	if (v) return `Conforme con lo establecido en ${v.conforme}, para la evaluación integral de los ${v.juzgados}`;
+	const f = formatoDe(t, d);
+	const juzgados =
+		f === 'promiscuoOral' || f === 'promiscuoOralEscrito'
+			? `Juzgados Promiscuos ${d.categoria === 'Circuito' ? 'del Circuito' : 'Municipales'}`
+			: 'Juzgados';
+	return `Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los ${juzgados}`;
 }
 
 export type PlantillaElegida = { despachoId: string; plantilla: string };
@@ -104,10 +222,11 @@ function lineaPuntaje(
  * escrito separan las atendidas con coma, y el de juzgados no promiscuos oral y escrito
  * deja el puntaje en el mismo párrafo.
  */
-function parrafosAudiencias(d: DespachoEficiencia, p: Palabras, t?: PlantillaDespacho1): string[] {
+function parrafosAudiencias(d: DespachoEficiencia, p: Palabras, t?: Formato, v?: Variante): string[] {
 	const a = d.audiencias;
 	const puntaje = a?.programadas ? a.puntaje : 0;
-	const conComa = t === 'oralEscrito' || t === 'promiscuoOralEscrito';
+	const conComa = v ? v.audiencias.coma : t === 'oralEscrito' || t === 'promiscuoOralEscrito';
+	const mismoParrafo = v ? v.audiencias.mismoParrafo : t === 'oralEscrito';
 	const out: string[] = [];
 	if (!a || a.programadas === 0)
 		out.push(
@@ -121,7 +240,7 @@ function parrafosAudiencias(d: DespachoEficiencia, p: Palabras, t?: PlantillaDes
 		const linea =
 			`PUNTAJE DEL SUBFACTOR: Audiencias efectivamente realizadas + aplazadas por causa no imputable ${p.al} ${p.funcionario} + aplazadas ` +
 			`por ${p.el} ${p.funcionario} con justificación / audiencias programadas X 5 = ${Number.isInteger(puntaje) ? puntaje : cifra(puntaje)}.`;
-		if (t === 'oralEscrito') out.push(`${datos} ${linea}`);
+		if (mismoParrafo) out.push(`${datos} ${linea}`);
 		else out.push(datos, linea);
 	}
 	out.push(
@@ -209,7 +328,15 @@ function bloquesGarantias(d: DespachoEficiencia, p: Palabras): { parrafos: strin
 }
 
 /** Oral, oral y escrito, promiscuo oral y promiscuo oral y escrito. */
-function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1): { parrafos: string[]; componentes: Componente[] } {
+function bloquesOrales(
+	d: DespachoEficiencia,
+	p: Palabras,
+	plantilla: PlantillaDespacho1
+): { parrafos: string[]; componentes: Componente[] } {
+	const t = formatoDe(plantilla, d);
+	const v = varianteDe(plantilla, d);
+	const ultimoTrimestre = 'sin contar las demandas ingresadas durante el último trimestre';
+	const conciliacion = ' −contabilizado doble el egreso por conciliación−';
 	const parrafos: string[] = [];
 	const componentes: Componente[] = [];
 	const conEscrito = tieneDatos(d.escrito);
@@ -220,10 +347,10 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 	if (tieneDatos(d.oral)) {
 		const s = d.oral;
 		// La exclusión, tal como la escribe cada formato.
-		const ultimoTrimestre = 'sin contar las demandas ingresadas durante el último trimestre';
 		const enTermino = 'que al finalizar el período estén dentro de los términos para ser fallados';
-		const excluye =
-			t === 'oralEscrito' || (t === 'oral' && conEscrito)
+		const excluye = v?.excluyeOral
+			? v.excluyeOral
+			: t === 'oralEscrito' || (t === 'oral' && conEscrito)
 				? `${ultimoTrimestre}, los procesos del área escritural y las tutelas, así como el área de control de garantías que se califica ` +
 					'aparte conforme a lo establecido en los artículos 62 y 104 del Acuerdo PSAA16-10618'
 				: t === 'promiscuoOralEscrito' || (t === 'promiscuoOral' && conEscrito)
@@ -235,15 +362,15 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 						: `${ultimoTrimestre}, ni las acciones de tutela y los incidentes de desacato, ${enTermino}`;
 		const datos =
 			`Carga total del despacho: ${cantidad(s.cargaDespacho)} procesos - Carga base para calificación ${p.del} ${p.funcionario}: ` +
-			`${cantidad(s.cargaFuncionario)} procesos – ${excluye}; Egreso base para calificación: ${cantidad(s.egreso)} procesos −contabilizado ` +
-			`doble el egreso por conciliación−. ${cargaProporcional(s, p)}`;
+			`${cantidad(s.cargaFuncionario)} procesos – ${excluye}; Egreso base para calificación: ${cantidad(s.egreso)} procesos${conciliacion}. ` +
+			cargaProporcional(s, p);
 		if (promiscuoOral) parrafos.push('SUBFACTOR RESPUESTA EFECTIVA A LA DEMANDA DE JUSTICIA:', datos);
 		else {
 			if (varios) parrafos.push('FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ORAL');
 			parrafos.push(`- Subfactor Respuesta Efectiva a la demanda de justicia: ${datos}`);
 		}
 		parrafos.push(lineaPuntaje(s, d, p, 'Respuesta efectiva demanda de justicia', d.esGarantias ? 45 : 40, true));
-		if (!d.esGarantias) parrafos.push(...parrafosAudiencias(d, p, t));
+		if (!d.esGarantias) parrafos.push(...parrafosAudiencias(d, p, t, v));
 		componentes.push({
 			area: d.esGarantias
 				? 'Respuesta efectiva a la demanda de Justicia'
@@ -257,10 +384,12 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 		if (varios) parrafos.push('FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ESCRITURAL – TUTELAS');
 		parrafos.push(
 			`- Subfactor Respuesta Efectiva a la demanda de justicia: Carga total del despacho: ${cantidad(s.cargaDespacho)} procesos - Carga ` +
-				`base para calificación ${p.del} ${p.funcionario}: ${cantidad(s.cargaFuncionario)} procesos – sin contar las demandas ingresadas ` +
-				`durante el último trimestre, las acciones de tutela y los incidentes de desacato que al finalizar el período estén dentro de los ` +
-				`términos para ser fallados y el área de control de garantías que se califica aparte conforme a lo establecido en el artículo ` +
-				`62 del Acuerdo PSAA16-10618; Egreso base para calificación: ${cantidad(s.egreso)} procesos −contabilizado doble el egreso por conciliación−. ${cargaProporcional(s, p)}`,
+				`base para calificación ${p.del} ${p.funcionario}: ${cantidad(s.cargaFuncionario)} procesos – ${
+					v?.excluyeEscrito ??
+					`${ultimoTrimestre}, las acciones de tutela y los incidentes de desacato que al finalizar el período estén dentro de los ` +
+						'términos para ser fallados y el área de control de garantías que se califica aparte conforme a lo establecido en el ' +
+						'artículo 62 del Acuerdo PSAA16-10618'
+				}; Egreso base para calificación: ${cantidad(s.egreso)} procesos${conciliacion}. ${cargaProporcional(s, p)}`,
 			lineaPuntaje(s, d, p, 'Respuesta efectiva demanda de justicia', 45, false)
 		);
 		if (varios) parrafos.push(`TOTAL FACTOR EFICIENCIA O RENDIMIENTO SISTEMA ESCRITURAL: ${cifra(s.total)}.`);
@@ -287,8 +416,7 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 			'SUBFACTOR CONTROL DE GARANTÍAS:',
 			`${p.el.charAt(0).toUpperCase()}${p.el.slice(1)} ${p.funcionario}, durante este período, no tuvo carga de control de garantías.`,
 			'PONDERACIÓN',
-			`Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los Juzgados Promiscuos ` +
-				`${d.categoria === 'Circuito' ? 'del Circuito' : 'Municipales'}, se toma la ponderación de los indicadores que para cada uno ` +
+			`${conformeCon(plantilla, d)}, se toma la ponderación de los indicadores que para cada uno ` +
 				`de los procedimientos de su competencia allí se establecen, lo cual, en este caso corresponde al puntaje asignado al subfactor ` +
 				`respuesta efectiva a la demanda de justicia, dado que ${p.el} ${p.funcionario} no tuvo carga de control de garantías durante ` +
 				`el periodo evaluado: ${cifra(d.total)}.`
@@ -298,7 +426,8 @@ function bloquesOrales(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1
 }
 
 /** Promedio de las áreas, con el artículo 62 (o la suma propia del formato de garantías). */
-function parrafosPromedio(d: DespachoEficiencia, t: PlantillaDespacho1, componentes: Componente[]): string[] {
+function parrafosPromedio(d: DespachoEficiencia, plantilla: PlantillaDespacho1, componentes: Componente[]): string[] {
+	const t = formatoDe(plantilla, d);
 	// Como el cálculo: solo promedian las áreas con puntaje (filter(Boolean) en generarCalificacionDespacho).
 	const con = componentes.filter((c) => c.valor);
 	if (con.length < 2) return [];
@@ -310,8 +439,6 @@ function parrafosPromedio(d: DespachoEficiencia, t: PlantillaDespacho1, componen
 		return [
 			`Total factor eficiencia o rendimiento: ${con.map((c, n) => `${c.area}: ${m.partes[n]}`).join(' + ')} = ${m.suma}. Promedio: ${m.resultado}.`,
 		];
-	const promiscuo = t === 'promiscuoOral' || t === 'promiscuoOralEscrito';
-	const juzgados = promiscuo ? `Juzgados Promiscuos ${d.categoria === 'Circuito' ? 'del Circuito' : 'Municipales'}` : 'Juzgados';
 	// La cuenta, escrita como en cada formato.
 	const sumandos = m.partes.join(' + ');
 	const cuenta =
@@ -324,14 +451,14 @@ function parrafosPromedio(d: DespachoEficiencia, t: PlantillaDespacho1, componen
 		t === 'promiscuoOral' ? ['PONDERACIÓN'] : t === 'promiscuoOralEscrito' ? ['PUNTAJE CONSOLIDADO FACTOR EFICIENCIA O RENDIMIENTO'] : [];
 	return [
 		...titulo,
-		`Conforme con lo establecido en el artículo 62 del Acuerdo 16-10618, para la evaluación integral de los ${juzgados}, se toma la ` +
+		`${conformeCon(plantilla, d)}, se toma la ` +
 			`ponderación de los indicadores que para cada uno de los procedimientos de su competencia allí se establecen, lo cual, en este caso ` +
 			`corresponde al promedio de las ${enLetras(con.length)} áreas ${lista(con.map((c) => c.area))}: ${cuenta}`,
 	];
 }
 
 /** Cada formato lo escribe a su manera. */
-const SE_REALIZO: Record<PlantillaDespacho1, string> = {
+const SE_REALIZO: Record<Formato, string> = {
 	ejecucionPenas: 'se realiza con',
 	garantias: 'se realiza con',
 	oral: 'se realizó con',
@@ -344,18 +471,23 @@ const SE_REALIZO: Record<PlantillaDespacho1, string> = {
  * Con varios juzgados (`enVarios`), el juzgado y su período ya encabezan su bloque, y los días
  * en que trabajó en otro despacho se explican como en el modelo de dos despachos de la consejera.
  */
-function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespacho1, enVarios = false): string[] {
+function parrafosDespacho(d: DespachoEficiencia, p: Palabras, plantilla: PlantillaDespacho1, enVarios = false): string[] {
+	const t = formatoDe(plantilla, d);
 	const out: string[] = enVarios ? [] : [`${d.nombre}: Período ${fechaCorta(d.desde)} - ${fechaCorta(d.hasta)}`];
 	const enOtro = d.diasHabilesDespacho - d.diasLaborables;
 	const otroDespacho =
 		enVarios && enOtro > 0
 			? ` Para calcular los días laborables y laborados por ${p.el} ${p.funcionario} se descontaron ${enOtro} días correspondientes a su desempeño en otro despacho.`
 			: '';
+	// Con días en otro despacho, la frase de los descuentos no repite el comienzo.
+	const descuentos = d.descuentos?.trim().replace(/\.$/, '');
 	const descuento =
 		otroDespacho +
-		(d.descuentos?.trim()
-			? ` Para calcular los días laborados ${p.del} ${p.funcionario} ${verboDescuento(d.descuentos)} ${d.descuentos.trim().replace(/\.$/, '')}.`
-			: '');
+		(!descuentos
+			? ''
+			: otroDespacho
+				? ` Además, para calcular los días laborados ${verboDescuento(descuentos)} ${descuentos}.`
+				: ` Para calcular los días laborados ${p.del} ${p.funcionario} ${verboDescuento(descuentos)} ${descuentos}.`);
 	// La capacidad máxima solo se aplica en el subfactor oral (como en el cálculo).
 	const baseOral = tieneDatos(d.oral) ? baseDelSubfactor(d.oral, d, true) : null;
 	const capacidad =
@@ -367,12 +499,12 @@ function parrafosDespacho(d: DespachoEficiencia, p: Palabras, t: PlantillaDespac
 	out.push(
 		`Días laborables del Despacho: ${d.diasHabilesDespacho} – Días laborables ${p.del} ${p.funcionario}: ${d.diasLaborables} – Días ` +
 			`laborados por ${p.el} ${p.funcionario}: ${d.diasLaborados}.${descuento} La calificación del factor eficiencia o rendimiento ` +
-			`${SE_REALIZO[t]} la información reportada por ${p.el} ${p.funcionario} en los formularios de estadística SIERJU, atendiendo las ` +
+			`${varianteDe(plantilla, d)?.seRealizo ?? SE_REALIZO[t]} la información reportada por ${p.el} ${p.funcionario} en los formularios de estadística SIERJU, atendiendo las ` +
 			`variables señaladas en el Acuerdo PSAA16-10618 para establecer la carga y egreso base para la determinación del puntaje.${capacidad}`
 	);
 	const { parrafos, componentes } =
-		t === 'ejecucionPenas' ? bloquesEjecucion(d, p) : t === 'garantias' ? bloquesGarantias(d, p) : bloquesOrales(d, p, t);
-	out.push(...parrafos, ...parrafosPromedio(d, t, componentes));
+		t === 'ejecucionPenas' ? bloquesEjecucion(d, p) : t === 'garantias' ? bloquesGarantias(d, p) : bloquesOrales(d, p, plantilla);
+	out.push(...parrafos, ...parrafosPromedio(d, plantilla, componentes));
 	return out;
 }
 
