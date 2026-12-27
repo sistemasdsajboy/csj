@@ -474,10 +474,23 @@ const SE_REALIZO: Record<Formato, string> = {
 function parrafosDespacho(d: DespachoEficiencia, p: Palabras, plantilla: PlantillaDespacho1, enVarios = false): string[] {
 	const t = formatoDe(plantilla, d);
 	const out: string[] = enVarios ? [] : [`${d.nombre}: Período ${fechaCorta(d.desde)} - ${fechaCorta(d.hasta)}`];
-	const enOtro = d.diasHabilesDespacho - d.diasLaborables;
+	// Los días hábiles del juzgado que no son laborables: los que pasó en otro juzgado y, aparte, las
+	// ausencias en días sin estadística (una incapacidad antes de su primer registro). Si las
+	// ausencias no caben en esos días, se dejan como antes, todo en otro despacho.
+	const fuera = d.diasHabilesDespacho - d.diasLaborables;
+	const ausencias = d.ausencias?.trim().replace(/\.$/, '') || null;
+	const diasAusencias = (d.ausenciasDetalle ?? []).reduce((s, n) => s + n.dias, 0);
+	const conAusencias = !!ausencias && diasAusencias > 0 && diasAusencias <= fuera;
+	const enOtro = conAusencias ? fuera - diasAusencias : fuera;
+	const partes = [
+		...(enOtro > 0 ? [`${enOtro} días correspondientes a su desempeño en otro despacho`] : []),
+		...(conAusencias ? [ausencias] : []),
+	];
 	const otroDespacho =
-		enVarios && enOtro > 0
-			? ` Para calcular los días laborables y laborados por ${p.el} ${p.funcionario} se descontaron ${enOtro} días correspondientes a su desempeño en otro despacho.`
+		enVarios && fuera > 0
+			? ` Para calcular los días laborables y laborados por ${p.el} ${p.funcionario} ${
+					enOtro > 0 ? 'se descontaron' : verboDescuento(ausencias!)
+				} ${partes.join(' y ')}.`
 			: '';
 	// Con días en otro despacho, la frase de los descuentos no repite el comienzo.
 	const descuentos = d.descuentos?.trim().replace(/\.$/, '');

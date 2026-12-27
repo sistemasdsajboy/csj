@@ -444,6 +444,22 @@ describe('eficiencia con la redacción del despacho 1', () => {
 		);
 	});
 
+	it('una ausencia en días sin estadística se dice aparte de los días en otro despacho', () => {
+		const ausenciasDetalle = [{ novedadId: 'inc', dias: 5, descripcion: 'incapacidad (del 01/01/2025 al 17/01/2025)' }];
+		const ausencias = 'cinco (5) días de incapacidad (del 01/01/2025 al 17/01/2025)';
+		const t = delJuzgado({ ...penalCircuito, diasLaborados: 15, ausenciasDetalle, ausencias });
+		expect(t).toContain(
+			'se descontaron 206 días correspondientes a su desempeño en otro despacho y cinco (5) días de incapacidad (del 01/01/2025 al 17/01/2025).'
+		);
+		// Si la ausencia cubre todos los días fuera, no se habla de otro despacho.
+		const toda = delJuzgado({ ...penalCircuito, diasLaborables: 223, diasLaborados: 15, ausenciasDetalle, ausencias });
+		expect(toda).toContain('por la funcionaria se descontaron cinco (5) días de incapacidad (del 01/01/2025 al 17/01/2025).');
+		expect(toda).not.toContain('otro despacho');
+		// Si no cabe en los días fuera, queda como antes.
+		const grande = delJuzgado({ ...penalCircuito, diasLaborables: 226, diasLaborados: 15, ausenciasDetalle, ausencias });
+		expect(grande).toContain('se descontaron 2 días correspondientes a su desempeño en otro despacho.');
+	});
+
 	it('no lleva nada de la redacción del despacho 2', () => {
 		const t = texto(
 			[ventaquemada, motavita, familia, garagoa, garantias, penalCircuito, penalMixto, garantiasConEscritos, ejecucion, civil],

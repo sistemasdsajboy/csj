@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { cifraAMano } from '$lib/core/calificaciones/integral/redaccion';
 	import { cn } from '$lib/utils/shadcn';
+	import DownloadIcon from 'lucide-svelte/icons/download';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -33,12 +34,20 @@
 	const cuantas = $derived(conDatos.filter((f) => marcadas[f.id]).length);
 	const promedio = (v: { formularios: number; suma: number }) => cifraAMano(v.suma / v.formularios);
 	const situaciones = {
-		nuevo: 'Sin calidad digitada',
-		igual: 'Ya tiene estos datos',
-		distinto: 'Ya tiene otros datos',
-		sinDatos: '',
+		nuevo: { texto: 'Sin calidad', clase: 'border-sky-200 bg-sky-50 text-sky-800' },
+		igual: { texto: 'Ya tiene estos datos', clase: 'border-slate-200 bg-slate-50 text-slate-600' },
+		distinto: { texto: 'Tiene otros datos', clase: 'border-amber-200 bg-amber-50 text-amber-800' },
+		sinDatos: { texto: '', clase: '' },
 	} as const;
 	let enviando = $state(false);
+	const conEspera = () => {
+		enviando = true;
+		return async ({ update }: { update: () => Promise<void> }) => {
+			await update();
+			enviando = false;
+		};
+	};
+	const enlace = 'text-sky-800 underline hover:text-sky-950';
 </script>
 
 {#snippet header()}
@@ -46,116 +55,97 @@
 {/snippet}
 
 <PageLayout {header} username={data.user}>
-	<div class="w-full max-w-5xl space-y-6 text-base">
-		<div class="space-y-2">
-			<h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">Agenda de la sesión de Sala del despacho 1</h2>
-			<p class="text-slate-600 dark:text-slate-300">
-				Salen las calificaciones en revisión o aprobadas que tienen esa fecha en el campo "Fecha de la sala" de la calificación integral. El
-				Word tiene el mismo formato de la agenda que se hacía con la combinación de correspondencia. El cuadro de datos (Excel) trae, por
-				funcionario y juzgado, los formularios y el puntaje de calidad, el puntaje de organización del trabajo y el texto de la agenda, con
-				lo que esté guardado en cada calificación integral.
-			</p>
-		</div>
+	<div class="w-full max-w-5xl space-y-8">
+		<section class="space-y-4">
+			<div>
+				<h2 class="text-xl font-semibold">Agenda de la sesión de Sala</h2>
+				<p class="text-sm text-slate-500">Calificaciones en revisión o aprobadas con esa fecha de la sala en su calificación integral.</p>
+			</div>
 
-		{#if data.fechas.length}
-			<div class="space-y-2">
-				<div class="font-medium">Fecha de la sesión</div>
-				<div class="flex flex-wrap gap-2">
+			{#if data.fechas.length}
+				<div class="inline-flex flex-wrap items-center rounded-md bg-muted p-1 text-muted-foreground">
 					{#each data.fechas as f}
 						<a
 							href="?fecha={f.clave}"
 							class={cn(
-								'rounded-md border px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800',
-								f.clave === data.fecha &&
-									'border-slate-800 bg-slate-800 text-white hover:bg-slate-700 dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900'
+								'rounded-sm px-3 py-1.5 text-sm font-medium transition-colors hover:text-foreground',
+								f.clave === data.fecha && 'bg-background text-foreground shadow-sm'
 							)}
-							aria-current={f.clave === data.fecha ? 'page' : undefined}
+							aria-current={f.clave === data.fecha ? 'page' : undefined}>{f.texto} ({f.cantidad})</a
 						>
-							{f.texto} ({f.cantidad})
-						</a>
 					{/each}
 				</div>
-			</div>
 
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h3 class="text-xl font-semibold">
-					Sesión del {data.fechaTexto}: {data.filas.length}
-					{data.filas.length === 1 ? 'calificación' : 'calificaciones'}
-				</h3>
-				<div class="flex flex-wrap gap-2">
-					<Button href="/agendamiento/agenda?fecha={data.fecha}" data-sveltekit-reload class="h-11 text-base"
-						>Descargar agenda (Word)</Button
-					>
-					<Button href="/agendamiento/cuadro?fecha={data.fecha}" data-sveltekit-reload variant="outline" class="h-11 text-base">
-						Descargar cuadro de datos (Excel)
-					</Button>
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<h3 class="font-semibold">
+						{data.filas.length}
+						{data.filas.length === 1 ? 'calificación' : 'calificaciones'} el {data.fechaTexto}
+					</h3>
+					<div class="flex flex-wrap gap-2">
+						<Button href="/agendamiento/agenda?fecha={data.fecha}" data-sveltekit-reload>
+							<DownloadIcon class="mr-2 h-4 w-4" />Agenda (Word)
+						</Button>
+						<Button href="/agendamiento/cuadro?fecha={data.fecha}" data-sveltekit-reload variant="outline">
+							<DownloadIcon class="mr-2 h-4 w-4" />Cuadro de datos (Excel)
+						</Button>
+					</div>
 				</div>
-			</div>
 
-			<ol class="space-y-4">
-				{#each data.filas as f, n}
-					<li class="space-y-2 rounded-md border p-4">
-						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-							<span class="font-semibold">{n + 1}. {f.nombre}</span>
-							<Badge variant="secondary">{estados[f.estado] ?? f.estado}</Badge>
-							<a href="/calificacion/{f.id}/integral" class="text-sky-800 underline dark:text-sky-300">Abrir calificación integral</a>
-						</div>
-						<div class="text-slate-700 dark:text-slate-300">{f.cargo}, período comprendido {f.periodo}</div>
-						{#each f.avisos as aviso}
-							<div class="text-amber-700 dark:text-amber-300">{aviso}</div>
-						{/each}
-						<details>
-							<summary class="cursor-pointer text-sm text-slate-600 dark:text-slate-400">Ver el texto de la agenda</summary>
-							<div class="mt-2 grid gap-3 text-sm md:grid-cols-2">
-								<p class="text-justify">{f.izquierda}</p>
-								<p class="text-justify">{f.derecha}</p>
+				<ol class="divide-y rounded-md border">
+					{#each data.filas as f, n}
+						<li class="space-y-1 px-4 py-3">
+							<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+								<div class="flex flex-wrap items-center gap-2">
+									<span class="w-6 text-sm tabular-nums text-slate-500">{n + 1}.</span>
+									<span class="font-medium">{f.nombre}</span>
+									<Badge variant="secondary">{estados[f.estado] ?? f.estado}</Badge>
+								</div>
+								<a href="/calificacion/{f.id}/integral" class="text-sm {enlace}">Abrir calificación</a>
 							</div>
-						</details>
-					</li>
-				{/each}
-			</ol>
-		{:else}
-			<p class="text-slate-600 dark:text-slate-300">
-				Todavía no hay calificaciones con fecha de la sala. La fecha se digita en la calificación integral de cada funcionario.
-			</p>
-		{/if}
+							<div class="pl-8 text-sm text-slate-600">{f.cargo}, período comprendido {f.periodo}</div>
+							{#each f.avisos as aviso}
+								<div class="pl-8 text-sm text-amber-700">{aviso}</div>
+							{/each}
+							<details class="pl-8">
+								<summary class="cursor-pointer text-sm text-slate-500 hover:text-slate-800">Ver el texto de la agenda</summary>
+								<div class="mt-2 grid gap-3 rounded-md bg-slate-50 p-3 text-sm md:grid-cols-2">
+									<p class="text-justify">{f.izquierda}</p>
+									<p class="text-justify">{f.derecha}</p>
+								</div>
+							</details>
+						</li>
+					{/each}
+				</ol>
+			{:else}
+				<div class="rounded-md border border-dashed p-8 text-center text-slate-600">
+					Todavía no hay calificaciones con fecha de la sala. La fecha se digita en la calificación integral de cada funcionario.
+				</div>
+			{/if}
+		</section>
 
 		{#if data.fecha}
 			<section class="space-y-4 border-t pt-6">
-				<div class="space-y-2">
-					<h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">Factor calidad de la sesión del {data.fechaTexto}</h2>
-					<p class="text-slate-600 dark:text-slate-300">
-						Sale del control de calidad que se lleva en la pestaña <a href="/control-calidad" class="text-sky-800 underline dark:text-sky-300"
-							>Control de calidad</a
-						>, del año de cada calificación. Se llenan solo las calificaciones de esta sesión, las mismas de la agenda de arriba. Para cada
-						una se cuentan las providencias con puntaje que no están pendientes (las pendientes sí cuentan si su oficio ya dice OK) y se suman
-						sus puntajes. Primero se muestra lo que se llenaría; nada se guarda hasta que oprima "Llenar".
-					</p>
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<div>
+						<h2 class="text-xl font-semibold">Factor calidad de la sesión</h2>
+						<p class="text-sm text-slate-500">
+							Sale de la pestaña <a href="/control-calidad" class={enlace}>Control de calidad</a>. Primero se revisa; nada se guarda hasta
+							oprimir Llenar.
+						</p>
+					</div>
+					<form method="POST" action="?/revisarCalidad" use:enhance={conEspera}>
+						<input type="hidden" name="fecha" value={data.fecha} />
+						<Button type="submit" variant={calidad ? 'outline' : 'default'} disabled={enviando}>
+							{enviando ? 'Revisando...' : calidad ? 'Revisar de nuevo' : 'Revisar el factor calidad'}
+						</Button>
+					</form>
 				</div>
 
-				<form
-					method="POST"
-					action="?/revisarCalidad"
-					class="flex flex-wrap items-center gap-3"
-					use:enhance={() => {
-						enviando = true;
-						return async ({ update }) => {
-							await update();
-							enviando = false;
-						};
-					}}
-				>
-					<input type="hidden" name="fecha" value={data.fecha} />
-					<Button type="submit" class="h-11 text-base" disabled={enviando}
-						>{enviando ? 'Revisando...' : 'Revisar el factor calidad de la sesión'}</Button
-					>
-				</form>
-
 				{#if form && 'errorCalidad' in form && form.errorCalidad}
-					<p class="font-medium text-red-700 dark:text-red-300" role="alert">{form.errorCalidad}</p>
+					<p class="text-sm font-medium text-red-700" role="alert">{form.errorCalidad}</p>
 				{/if}
 				{#if form && 'llenadas' in form}
-					<p class="font-medium text-green-800 dark:text-green-300" role="status">
+					<p class="text-sm font-medium text-green-800" role="status">
 						Se llenó el factor calidad de {form.llenadas}
 						{form.llenadas === 1 ? 'calificación' : 'calificaciones'}.
 						{#if form.omitidas?.length}
@@ -165,83 +155,102 @@
 				{/if}
 
 				{#if calidad}
-					<div class="space-y-1 text-slate-700 dark:text-slate-300">
-						<p>
-							<strong>Importante:</strong> si tiene abierta la calificación integral de alguna de estas personas, recárguela después de llenar,
-							para no guardar encima los datos anteriores.
-						</p>
-					</div>
-
 					{#if conDatos.length}
-						<form
-							method="POST"
-							action="?/llenarCalidad"
-							class="space-y-3"
-							use:enhance={() => {
-								enviando = true;
-								return async ({ update }) => {
-									await update();
-									enviando = false;
-								};
-							}}
-						>
+						<form method="POST" action="?/llenarCalidad" class="space-y-3" use:enhance={conEspera}>
 							<input type="hidden" name="seleccion" value={seleccion} />
-							<ul class="space-y-3">
-								{#each conDatos as f (f.id)}
-									<li class="space-y-2 rounded-md border p-4">
-										<label class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
-											<input type="checkbox" class="size-5" bind:checked={marcadas[f.id]} disabled={f.situacion === 'igual'} />
-											<span class="font-semibold">{f.nombre}</span>
-											<Badge variant="secondary">{estados[f.estado] ?? f.estado}</Badge>
-											<span class="text-slate-600 dark:text-slate-400">{situaciones[f.situacion]}</span>
-											{#if f.fechaSala}<span class="text-slate-600 dark:text-slate-400">Sala del {f.fechaSala}</span>{/if}
-										</label>
-										{#if f.comoAparece}
-											<div class="text-amber-700 dark:text-amber-300">
-												En el control de calidad aparece como {f.comoAparece}. Verifique que sea la misma persona.
-											</div>
-										{/if}
-										{#each f.juzgados as j}
-											<div class="text-slate-800 dark:text-slate-200">
-												<strong>{j.nombre}:</strong>
-												{j.formularios}
-												{j.formularios === 1 ? 'formulario' : 'formularios'}, suma {cifraAMano(j.suma)}, puntaje {promedio(j)}.
-												{#if j.actual && (j.actual.formularios !== j.formularios || j.actual.suma !== j.suma)}
-													<span class="text-amber-700 dark:text-amber-300">
-														Hoy tiene {j.actual.formularios} formularios, suma {cifraAMano(j.actual.suma)}, puntaje {promedio(j.actual)}.
-													</span>
-												{/if}
-											</div>
-										{/each}
-										{#each f.avisos as aviso}
-											<div class="text-amber-700 dark:text-amber-300">{aviso}</div>
-										{/each}
-										<div class="flex flex-wrap gap-x-4 gap-y-1">
-											<a href="/calificacion/{f.id}/integral" class="text-sky-800 underline dark:text-sky-300">Abrir calificación integral</a>
-											<a href="/control-calidad/anexo/{f.id}" data-sveltekit-reload class="text-sky-800 underline dark:text-sky-300"
-												>Descargar su cuadro anexo de calidad (Excel)</a
-											>
-										</div>
-									</li>
-								{/each}
-							</ul>
-							<Button type="submit" class="h-11 text-base" disabled={enviando || cuantas === 0}>
-								Llenar el factor calidad de {cuantas}
-								{cuantas === 1 ? 'calificación' : 'calificaciones'}
-							</Button>
+							<div class="overflow-x-auto rounded-md border">
+								<table class="w-full text-left text-sm">
+									<thead class="border-b bg-slate-50 text-slate-600">
+										<tr>
+											<th class="w-10 px-3 py-2"><span class="sr-only">Llenar</span></th>
+											<th class="min-w-44 px-3 py-2 font-medium">Funcionario</th>
+											<th class="px-3 py-2 font-medium">Juzgado</th>
+											<th class="px-3 py-2 text-right font-medium">Formularios</th>
+											<th class="px-3 py-2 text-right font-medium">Suma</th>
+											<th class="px-3 py-2 text-right font-medium">Puntaje</th>
+											<th class="px-3 py-2 font-medium">Hoy en la calificación</th>
+										</tr>
+									</thead>
+									{#each conDatos as f (f.id)}
+										{@const filas = Math.max(f.juzgados.length, 1)}
+										<tbody class="border-b last:border-0">
+											{#each f.juzgados as j, k}
+												<tr class="align-top">
+													{#if k === 0}
+														<td class="px-3 py-2" rowspan={filas}>
+															<input
+																type="checkbox"
+																class="mt-0.5 size-4"
+																aria-label="Llenar la calidad de {f.nombre}"
+																bind:checked={marcadas[f.id]}
+																disabled={f.situacion === 'igual'}
+															/>
+														</td>
+														<td class="px-3 py-2" rowspan={filas}>
+															<div class="font-medium">{f.nombre}</div>
+															<div class="mt-1 flex flex-wrap gap-x-3 text-sm">
+																<a href="/calificacion/{f.id}/integral" class={enlace}>Abrir</a>
+																<a href="/control-calidad/anexo/{f.id}" data-sveltekit-reload class={enlace}>Cuadro anexo</a>
+															</div>
+														</td>
+													{/if}
+													<td class="px-3 py-2 text-slate-600">{j.nombre}</td>
+													<td class="px-3 py-2 text-right tabular-nums">{j.formularios}</td>
+													<td class="px-3 py-2 text-right tabular-nums">{cifraAMano(j.suma)}</td>
+													<td class="px-3 py-2 text-right font-semibold tabular-nums">{promedio(j)}</td>
+													<td class="px-3 py-2">
+														{#if k === 0}
+															<span
+																class={cn(
+																	'inline-block whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium',
+																	situaciones[f.situacion].clase
+																)}>{situaciones[f.situacion].texto}</span
+															>
+														{/if}
+														{#if j.actual && (j.actual.formularios !== j.formularios || j.actual.suma !== j.suma)}
+															<div class="mt-1 text-amber-700">
+																{j.actual.formularios}
+																{j.actual.formularios === 1 ? 'formulario' : 'formularios'}, puntaje {promedio(j.actual)}
+															</div>
+														{/if}
+													</td>
+												</tr>
+											{/each}
+											{#if f.comoAparece || f.avisos.length}
+												<tr>
+													<td></td>
+													<td colspan="6" class="space-y-1 px-3 pb-3 text-amber-700">
+														{#if f.comoAparece}
+															<div>En el control de calidad aparece como {f.comoAparece}. Verifique que sea la misma persona.</div>
+														{/if}
+														{#each f.avisos as aviso}<div>{aviso}</div>{/each}
+													</td>
+												</tr>
+											{/if}
+										</tbody>
+									{/each}
+								</table>
+							</div>
+							<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+								<Button type="submit" disabled={enviando || cuantas === 0}>
+									Llenar {cuantas}
+									{cuantas === 1 ? 'calificación' : 'calificaciones'}
+								</Button>
+								<p class="text-sm text-slate-500">
+									Si tiene abierta alguna de estas calificaciones en otra pestaña, recárguela después de llenar.
+								</p>
+							</div>
 						</form>
 					{/if}
 
 					{#if sinDatos.length}
-						<div class="space-y-2 rounded-md border border-amber-300 p-4 dark:border-amber-700">
-							<h3 class="text-lg font-semibold">De esta sesión, sin datos en el control de calidad ({sinDatos.length})</h3>
-							<ul class="space-y-2">
+						<div class="space-y-2 rounded-md border p-4">
+							<h3 class="text-sm font-semibold">Sin datos en el control de calidad ({sinDatos.length})</h3>
+							<ul class="space-y-2 text-sm">
 								{#each sinDatos as f (f.id)}
 									<li>
-										<a href="/calificacion/{f.id}/integral" class="font-medium text-sky-800 underline dark:text-sky-300">{f.nombre}</a>
-										{#each f.avisos as aviso}
-											<div class="text-amber-700 dark:text-amber-300">{aviso}</div>
-										{/each}
+										<a href="/calificacion/{f.id}/integral" class="font-medium {enlace}">{f.nombre}</a>
+										{#each f.avisos as aviso}<div class="text-slate-500">{aviso}</div>{/each}
 									</li>
 								{/each}
 							</ul>
@@ -252,16 +261,15 @@
 		{/if}
 
 		{#if data.sinFecha.length}
-			<details class="rounded-md border p-4">
-				<summary class="cursor-pointer text-lg font-semibold">
-					Periodo {data.periodoSinFecha} en revisión sin fecha de la sala ({data.sinFecha.length})
+			<details class="rounded-md border px-4 py-3">
+				<summary class="cursor-pointer text-sm font-medium">
+					{data.sinFecha.length}
+					{data.sinFecha.length === 1 ? 'calificación' : 'calificaciones'} de {data.periodoSinFecha} en revisión sin fecha de la sala
 				</summary>
-				<p class="mt-2 text-slate-600 dark:text-slate-300">
-					No salen en ninguna agenda hasta que se digite la fecha de la sala en su calificación integral.
-				</p>
-				<ul class="mt-2 space-y-1">
+				<p class="mt-2 text-sm text-slate-500">No salen en ninguna agenda hasta que se digite la fecha de la sala en su calificación integral.</p>
+				<ul class="mt-2 space-y-1 text-sm">
 					{#each data.sinFecha as c}
-						<li><a href="/calificacion/{c.id}/integral" class="text-sky-800 underline dark:text-sky-300">{c.nombre}</a></li>
+						<li><a href="/calificacion/{c.id}/integral" class={enlace}>{c.nombre}</a></li>
 					{/each}
 				</ul>
 			</details>

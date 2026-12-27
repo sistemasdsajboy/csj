@@ -1,11 +1,21 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import PageLayout from '$lib/components/custom/page-layout.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
+	import { Textarea } from '$lib/components/ui/textarea';
 	import { cifraAMano } from '$lib/core/calificaciones/integral/redaccion';
 	import { cn } from '$lib/utils/shadcn';
+	import ArrowLeftIcon from 'lucide-svelte/icons/arrow-left';
+	import DownloadIcon from 'lucide-svelte/icons/download';
+	import PencilIcon from 'lucide-svelte/icons/pencil';
+	import PlusIcon from 'lucide-svelte/icons/plus';
+	import SearchIcon from 'lucide-svelte/icons/search';
+	import UploadIcon from 'lucide-svelte/icons/upload';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -24,137 +34,99 @@
 	};
 
 	const estados = {
-		cuenta: { texto: 'Cuenta', clase: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100' },
-		pendiente: { texto: 'Pendiente: no cuenta', clase: 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100' },
-		sinPuntaje: { texto: 'Sin puntaje', clase: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100' },
-		fueraDeRango: { texto: 'Puntaje no válido: no cuenta', clase: 'bg-rose-100 text-rose-900 dark:bg-rose-900 dark:text-rose-100' },
+		cuenta: { texto: 'Cuenta', clase: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+		pendiente: { texto: 'Pendiente', clase: 'border-amber-200 bg-amber-50 text-amber-800' },
+		sinPuntaje: { texto: 'Sin puntaje', clase: 'border-slate-200 bg-slate-50 text-slate-600' },
+		fueraDeRango: { texto: 'Puntaje no válido', clase: 'border-rose-200 bg-rose-50 text-rose-800' },
 	} as const;
 
-	const promedio = (suma: number, n: number) => (n ? cifraAMano(Math.round((suma / n) * 100) / 100) : '');
+	const cifra = (n: number) => cifraAMano(Math.round(n * 100) / 100);
+	const promedio = (suma: number, n: number) => (n ? cifra(suma / n) : '');
+	const puntajeDe = (f: Fila) => (f.puntaje != null ? String(f.puntaje).replace('.', ',') : (f.puntajeTexto ?? ''));
+	const fechaDe = (f: Fila) => (f.fechaProvidencia ? f.fechaProvidencia.split('-').reverse().join('/') : (f.fechaTexto ?? ''));
+
 	const cuentan = $derived((data.detalle ?? []).filter((f) => f.estado === 'cuenta'));
 	const sumaDetalle = $derived(cuentan.reduce((s, f) => s + (f.puntaje ?? 0), 0));
+	const juzgadosDetalle = $derived([...new Set((data.detalle ?? []).map((f) => f.juzgado).filter(Boolean))]);
 
+	// Ventana para agregar o modificar una providencia.
+	let editorAbierto = $state(false);
+	let editando = $state<Fila | null>(null);
+	let confirmarBorrado = $state(false);
+	const abrirEditor = (f: Fila | null) => {
+		editando = f;
+		confirmarBorrado = false;
+		editorAbierto = true;
+	};
+
+	let cargaAbierta = $state(false);
 	let enviando = $state(false);
-	const conEspera = () => {
+	const alEnviar = (cerrar: () => void) => () => {
 		enviando = true;
-		return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+		return async ({ result, update }: { result: { type: string }; update: (o?: { reset?: boolean }) => Promise<void> }) => {
 			await update({ reset: false });
 			enviando = false;
+			if (result.type === 'success') cerrar();
 		};
 	};
 
 	const SI_NO = ['', 'SI', 'NO'];
 	const opciones = (actual: string | null | undefined) => (actual && !SI_NO.includes(actual) ? [...SI_NO, actual] : SI_NO);
+
+	const grupos = [
+		{
+			titulo: 'Providencia',
+			campos: [
+				['proceso', 'No. proceso', 200],
+				['claseProceso', 'Clase de proceso', 300],
+				['providencia', 'Providencia', 300],
+			],
+		},
+		{
+			titulo: 'Quién califica',
+			campos: [
+				['calificador', 'Juzgado o tribunal', 300],
+				['magistrado', 'Magistrado o juez', 200],
+				['categoria', 'Categoría', 100],
+				['circuito', 'Circuito', 100],
+				['semestre', 'Semestre', 20],
+				['lista', 'Lista', 100],
+			],
+		},
+		{
+			titulo: 'Seguimiento',
+			campos: [
+				['oficio', 'Oficio EXTCSJBOY', 200],
+				['requerimiento', 'Requerimiento', 200],
+				['requerimientoOficio', 'Requerimiento del oficio', 200],
+			],
+		},
+	] as const;
 	const camposSiNo = [
 		['sorteo', 'Sorteo'],
 		['recibido', 'Recibido'],
 		['pendiente', 'Pendiente'],
 		['paraCorregir', 'Para corregir'],
 	] as const;
-	const camposTexto = [
-		['proceso', 'No. proceso', 200],
-		['claseProceso', 'Clase de proceso', 300],
-		['providencia', 'Providencia', 300],
-		['calificador', 'Calificador (juzgado o tribunal)', 300],
-		['magistrado', 'Magistrado o juez que califica', 200],
-		['categoria', 'Categoría', 100],
-		['circuito', 'Circuito', 100],
-		['semestre', 'Semestre', 20],
-		['requerimiento', 'Requerimiento', 200],
-		['lista', 'Lista', 100],
-		['oficio', 'Oficio EXTCSJBOY (termina en OK cuando llegó la corrección)', 200],
-		['requerimientoOficio', 'Requerimiento del oficio', 200],
-	] as const;
+
+	const errorEditor = $derived(form && 'errorFila' in form && form.errorFila && (form.id ?? '') === (editando?.id ?? '') ? form.errorFila : null);
+	const etiqueta = 'text-sm font-medium';
+	const caja = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm';
 </script>
 
-{#snippet formularioFila(f: Fila | null, prefijo: string)}
-	<form method="POST" action="?/guardar" class="space-y-4" use:enhance={conEspera}>
-		<input type="hidden" name="periodo" value={data.anio} />
-		<input type="hidden" name="tipo" value={data.tipo} />
-		{#if f}<input type="hidden" name="id" value={f.id} />{/if}
-		<input type="hidden" name="numero" value={f?.numero ?? ''} />
-		<input type="hidden" name="fechaTexto" value={f?.fechaTexto ?? ''} />
-		<fieldset disabled={enviando} class="grid gap-4 md:grid-cols-2">
-			<div class="space-y-1.5">
-				<Label class="text-base" for="{prefijo}-funcionario">Funcionario</Label>
-				<Input
-					class="h-10 text-base"
-					id="{prefijo}-funcionario"
-					name="funcionario"
-					required
-					maxlength={200}
-					list="lista-funcionarios"
-					value={f?.funcionario ?? data.nombreElegido ?? ''}
-				/>
-			</div>
-			<div class="space-y-1.5">
-				<Label class="text-base" for="{prefijo}-juzgado">Juzgado</Label>
-				<Input
-					class="h-10 text-base"
-					id="{prefijo}-juzgado"
-					name="juzgado"
-					required
-					maxlength={300}
-					list="lista-juzgados"
-					value={f?.juzgado ?? data.detalle?.at(-1)?.juzgado ?? ''}
-				/>
-			</div>
-			<div class="space-y-1.5">
-				<Label class="text-base" for="{prefijo}-fecha">Fecha de la providencia</Label>
-				<Input class="h-10 text-base" id="{prefijo}-fecha" name="fechaProvidencia" type="date" value={f?.fechaProvidencia ?? ''} />
-				{#if f?.fechaTexto}
-					<p class="text-sm text-slate-600 dark:text-slate-400">En el Excel venía así: {f.fechaTexto}</p>
-				{/if}
-			</div>
-			<div class="space-y-1.5">
-				<Label class="text-base" for="{prefijo}-puntaje">Puntaje (de 0 a {data.maximo})</Label>
-				<Input
-					class="h-10 text-base"
-					id="{prefijo}-puntaje"
-					name="puntaje"
-					inputmode="decimal"
-					maxlength={60}
-					value={f?.puntaje != null ? String(f.puntaje).replace('.', ',') : (f?.puntajeTexto ?? '')}
-				/>
-				<p class="text-sm text-slate-600 dark:text-slate-400">Vacío mientras no llegue el formulario.</p>
-			</div>
-			{#each camposTexto as [campo, etiqueta, maximo]}
-				<div class="space-y-1.5">
-					<Label class="text-base" for="{prefijo}-{campo}">{etiqueta}</Label>
-					<Input class="h-10 text-base" id="{prefijo}-{campo}" name={campo} maxlength={maximo} value={f?.[campo] ?? ''} />
-				</div>
-			{/each}
-			{#each camposSiNo as [campo, etiqueta]}
-				<div class="space-y-1.5">
-					<Label class="text-base" for="{prefijo}-{campo}">{etiqueta}</Label>
-					<select
-						id="{prefijo}-{campo}"
-						name={campo}
-						class="h-10 w-full rounded-md border border-input bg-background px-3 text-base"
-						value={f?.[campo] ?? ''}
-					>
-						{#each opciones(f?.[campo]) as o}
-							<option value={o}>{o || 'Sin dato'}</option>
-						{/each}
-					</select>
-				</div>
-			{/each}
-			<div class="space-y-1.5 md:col-span-2">
-				<Label class="text-base" for="{prefijo}-observacion">Observación</Label>
-				<textarea
-					id="{prefijo}-observacion"
-					name="observacion"
-					maxlength={2000}
-					rows="2"
-					class="w-full rounded-md border border-input bg-background px-3 py-2 text-base">{f?.observacion ?? ''}</textarea
-				>
-			</div>
-		</fieldset>
-		{#if form && 'errorFila' in form && form.errorFila && (form.id ?? '') === (f?.id ?? '')}
-			<p class="font-medium text-red-700 dark:text-red-300" role="alert">{form.errorFila}</p>
-		{/if}
-		<Button type="submit" class="h-11 text-base" disabled={enviando}>{f ? 'Guardar los cambios' : 'Agregar la providencia'}</Button>
-	</form>
+{#snippet selector(opciones: [string | number, string][], actual: string | number, ir: (v: string | number) => string)}
+	<div class="inline-flex flex-wrap items-center rounded-md bg-muted p-1 text-muted-foreground">
+		{#each opciones as [valor, texto]}
+			<a
+				href={ir(valor)}
+				class={cn(
+					'rounded-sm px-3 py-1.5 text-sm font-medium transition-colors hover:text-foreground',
+					valor === actual && 'bg-background text-foreground shadow-sm'
+				)}
+				aria-current={valor === actual ? 'page' : undefined}>{texto}</a
+			>
+		{/each}
+	</div>
 {/snippet}
 
 {#snippet header()}
@@ -162,230 +134,205 @@
 {/snippet}
 
 <PageLayout {header} username={data.user}>
-	<div class="w-full max-w-6xl space-y-6 text-base">
-		<div class="space-y-2">
-			<h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">Control de calidad del despacho 1</h2>
-			<p class="text-slate-600 dark:text-slate-300">
-				Aquí se lleva lo que antes se llevaba en el Excel "CONTROL CALIDAD": una fila por cada providencia sorteada, con su puntaje. De aquí
-				salen el factor calidad de cada calificación (en Agendamiento, "Revisar el factor calidad de la sesión") y su cuadro anexo. Cuentan
-				las providencias con puntaje que no están pendientes; las pendientes cuentan cuando su oficio ya dice OK.
-			</p>
+	<div class="w-full max-w-6xl space-y-5">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex flex-wrap items-center gap-3">
+				{@render selector(
+					(data.periodos.some((p) => p.periodo === data.anio) ? data.periodos.map((p) => p.periodo) : [data.anio, ...data.periodos.map((p) => p.periodo)]).map(
+						(p) => [p, String(p)]
+					),
+					data.anio,
+					(v) => enlace({ anio: v, funcionario: null })
+				)}
+				{@render selector(
+					[
+						['juez', 'Jueces'],
+						['empleado', 'Empleados'],
+					],
+					data.tipo,
+					(v) => enlace({ tipo: v, funcionario: null })
+				)}
+			</div>
+			<div class="flex flex-wrap gap-2">
+				{#if data.total}
+					<Button href="/control-calidad/excel?anio={data.anio}" data-sveltekit-reload variant="outline">
+						<DownloadIcon class="mr-2 h-4 w-4" />Descargar Excel
+					</Button>
+				{/if}
+				{#if data.puedeEditar}
+					<Button variant="outline" onclick={() => (cargaAbierta = true)}>
+						<UploadIcon class="mr-2 h-4 w-4" />Cargar Excel
+					</Button>
+				{/if}
+			</div>
 		</div>
 
 		{#if form && 'guardada' in form && form.guardada}
-			<p class="font-medium text-green-800 dark:text-green-300" role="status">Se guardó la providencia.</p>
+			<p class="text-sm font-medium text-green-800" role="status">Se guardó la providencia.</p>
 		{:else if form && 'borrada' in form}
-			<p class="font-medium text-green-800 dark:text-green-300" role="status">
-				{form.borrada ? 'Se borró la providencia.' : 'La providencia ya no existía.'}
-			</p>
+			<p class="text-sm font-medium text-green-800" role="status">{form.borrada ? 'Se borró la providencia.' : 'La providencia ya no existía.'}</p>
 		{:else if form && 'importado' in form && form.importado}
-			<p class="font-medium text-green-800 dark:text-green-300" role="status">
-				Se cargó el control de calidad de {form.importado.anio}: {form.importado.jueces} filas de jueces y {form.importado.empleados} de
-				empleados.
+			<p class="text-sm font-medium text-green-800" role="status">
+				Se cargó el control de calidad de {form.importado.anio}: {form.importado.jueces} filas de jueces y {form.importado.empleados} de empleados.
 			</p>
 		{/if}
 
-		<div class="flex flex-wrap items-end gap-4">
-			<div class="space-y-2">
-				<div class="font-medium">Año</div>
-				<div class="flex flex-wrap gap-2">
-					{#each data.periodos as p}
-						<a
-							href={enlace({ anio: p.periodo, funcionario: null })}
-							class={cn(
-								'rounded-md border px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800',
-								p.periodo === data.anio &&
-									'border-slate-800 bg-slate-800 text-white hover:bg-slate-700 dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900'
-							)}
-							aria-current={p.periodo === data.anio ? 'page' : undefined}>{p.periodo}</a
-						>
-					{/each}
-					{#if !data.periodos.some((p) => p.periodo === data.anio)}
-						<span class="rounded-md border border-slate-800 bg-slate-800 px-3 py-2 text-white dark:bg-slate-200 dark:text-slate-900"
-							>{data.anio}</span
-						>
-					{/if}
-				</div>
-			</div>
-			<div class="space-y-2">
-				<div class="font-medium">De quién</div>
-				<div class="flex gap-2">
-					{#each [['juez', 'Jueces'], ['empleado', 'Empleados']] as [valor, texto]}
-						<a
-							href={enlace({ tipo: valor, funcionario: null })}
-							class={cn(
-								'rounded-md border px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800',
-								data.tipo === valor &&
-									'border-slate-800 bg-slate-800 text-white hover:bg-slate-700 dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900'
-							)}
-							aria-current={data.tipo === valor ? 'page' : undefined}>{texto}</a
-						>
-					{/each}
-				</div>
-			</div>
-			{#if data.total}
-				<Button href="/control-calidad/excel?anio={data.anio}" data-sveltekit-reload variant="outline" class="h-11 text-base">
-					Descargar el control de {data.anio} (Excel)
-				</Button>
-			{/if}
-		</div>
-
 		{#if data.detalle && data.elegido}
 			<section class="space-y-4">
-				<div class="flex flex-wrap items-center justify-between gap-3">
-					<h3 class="text-xl font-semibold">{data.nombreElegido}</h3>
-					<a href={enlace({ funcionario: null })} class="text-sky-800 underline dark:text-sky-300">Volver a la lista</a>
+				<a href={enlace({ funcionario: null })} class="inline-flex items-center text-sm text-slate-600 hover:text-slate-900">
+					<ArrowLeftIcon class="mr-1 h-4 w-4" />Todos los funcionarios
+				</a>
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<div>
+						<h2 class="text-xl font-semibold">{data.nombreElegido}</h2>
+						{#each juzgadosDetalle as j}<div class="text-sm text-slate-500">{j}</div>{/each}
+					</div>
+					{#if data.puedeEditar}
+						<Button variant="outline" onclick={() => abrirEditor(null)}><PlusIcon class="mr-2 h-4 w-4" />Agregar providencia</Button>
+					{/if}
 				</div>
-				<p class="text-slate-700 dark:text-slate-300">
-					{data.detalle.length}
-					{data.detalle.length === 1 ? 'providencia' : 'providencias'}; cuentan {cuentan.length}{cuentan.length
-						? `, suma ${cifraAMano(Math.round(sumaDetalle * 100) / 100)}, puntaje ${promedio(sumaDetalle, cuentan.length)}`
-						: ''}. Si trabajó en varios juzgados, en la calificación se calcula cada juzgado aparte.
-				</p>
-				<ol class="space-y-3">
-					{#each data.detalle as f, n (f.id)}
-						<li class="space-y-2 rounded-md border p-4">
-							<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-								<span class="font-semibold">{n + 1}.</span>
-								<span class="font-medium">{f.proceso ?? 'Sin número de proceso'}</span>
-								<span class={cn('rounded px-2 py-0.5 text-sm font-medium', estados[f.estado].clase)}>{estados[f.estado].texto}</span>
-								{#if f.puntaje != null}<span>Puntaje <strong>{String(f.puntaje).replace('.', ',')}</strong></span>{/if}
-							</div>
-							<div class="text-slate-700 dark:text-slate-300">
-								{[f.juzgado, f.claseProceso, f.providencia, f.fechaProvidencia ? f.fechaProvidencia.split('-').reverse().join('/') : f.fechaTexto]
-									.filter(Boolean)
-									.join(' · ')}
-							</div>
-							{#if f.calificador || f.magistrado}
-								<div class="text-sm text-slate-600 dark:text-slate-400">Califica: {[f.calificador, f.magistrado].filter(Boolean).join(', ')}</div>
-							{/if}
-							{#if f.oficio || f.observacion}
-								<div class="text-sm text-slate-600 dark:text-slate-400">{[f.oficio, f.observacion].filter(Boolean).join(' · ')}</div>
-							{/if}
-							{#if data.puedeEditar}
-								<details>
-									<summary class="cursor-pointer text-sky-800 underline dark:text-sky-300">Modificar o borrar</summary>
-									<div class="mt-3 space-y-4">
-										{@render formularioFila(f, `f-${f.id}`)}
-										<form
-											method="POST"
-											action="?/borrar"
-											use:enhance={({ cancel }) => {
-												if (!confirm('¿Borrar esta providencia del control de calidad? No se puede deshacer.')) return cancel();
-												return conEspera();
-											}}
-										>
-											<input type="hidden" name="id" value={f.id} />
-											<Button type="submit" variant="outline" class="h-11 text-base text-rose-700" disabled={enviando}
-												>Borrar esta providencia</Button
-											>
-										</form>
-									</div>
-								</details>
-							{/if}
-						</li>
+
+				<dl class="grid grid-cols-2 divide-y rounded-md border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+					{#each [['Providencias', String(data.detalle.length)], ['Cuentan', String(cuentan.length)], ['Suma', cuentan.length ? cifra(sumaDetalle) : ''], ['Puntaje', promedio(sumaDetalle, cuentan.length)]] as [titulo, valor]}
+						<div class="px-4 py-3">
+							<dt class="text-sm text-slate-500">{titulo}</dt>
+							<dd class="text-lg font-semibold tabular-nums">{valor || '0'}</dd>
+						</div>
 					{/each}
-				</ol>
-				{#if data.puedeEditar}
-					<details class="rounded-md border p-4" open={form != null && 'errorFila' in form && !form.id}>
-						<summary class="cursor-pointer text-lg font-semibold">Agregar una providencia de {data.nombreElegido}</summary>
-						<div class="mt-3">{@render formularioFila(null, 'nueva')}</div>
-					</details>
+				</dl>
+				{#if juzgadosDetalle.length > 1}
+					<p class="text-sm text-slate-500">Trabajó en varios juzgados: en la calificación cada juzgado se calcula aparte.</p>
 				{/if}
+
+				<div class="overflow-x-auto rounded-md border">
+					<table class="w-full text-left text-sm">
+						<thead class="border-b bg-slate-50 text-slate-600">
+							<tr>
+								<th class="px-3 py-2 font-medium">No.</th>
+								<th class="px-3 py-2 font-medium">Proceso</th>
+								<th class="px-3 py-2 font-medium">Providencia</th>
+								<th class="px-3 py-2 font-medium">Fecha</th>
+								<th class="px-3 py-2 font-medium">Califica</th>
+								<th class="px-3 py-2 text-right font-medium">Puntaje</th>
+								<th class="px-3 py-2 font-medium">Estado</th>
+								{#if data.puedeEditar}<th class="px-3 py-2"><span class="sr-only">Modificar</span></th>{/if}
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.detalle as f, n (f.id)}
+								<tr class="border-b align-top last:border-0">
+									<td class="px-3 py-2 tabular-nums text-slate-500">{n + 1}</td>
+									<td class="px-3 py-2">
+										<div class="font-medium">{f.proceso || 'Sin número'}</div>
+										{#if juzgadosDetalle.length > 1}<div class="text-slate-500">{f.juzgado}</div>{/if}
+									</td>
+									<td class="px-3 py-2">
+										<div>{f.claseProceso ?? ''}</div>
+										<div class="text-slate-500">{f.providencia ?? ''}</div>
+										{#if f.oficio}<div class="text-slate-500">Oficio {f.oficio}</div>{/if}
+										{#if f.observacion}<div class="text-slate-500">{f.observacion}</div>{/if}
+									</td>
+									<td class="whitespace-nowrap px-3 py-2">{fechaDe(f)}</td>
+									<td class="px-3 py-2">
+										<div>{f.calificador ?? ''}</div>
+										<div class="text-slate-500">{f.magistrado ?? ''}</div>
+									</td>
+									<td class="px-3 py-2 text-right font-semibold tabular-nums">{puntajeDe(f)}</td>
+									<td class="px-3 py-2">
+										<span class={cn('inline-block whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium', estados[f.estado].clase)}
+											>{estados[f.estado].texto}</span
+										>
+									</td>
+									{#if data.puedeEditar}
+										<td class="px-1 py-1 text-right">
+											<Button variant="ghost" size="icon" title="Modificar o borrar" onclick={() => abrirEditor(f)}>
+												<PencilIcon class="h-4 w-4" /><span class="sr-only">Modificar o borrar</span>
+											</Button>
+										</td>
+									{/if}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<p class="text-sm text-slate-500">
+					Cuentan las providencias con puntaje que no están pendientes. Las pendientes cuentan cuando su oficio termina en OK.
+				</p>
 			</section>
 		{:else}
 			<section class="space-y-4">
-				<form method="GET" class="flex flex-wrap items-end gap-3">
-					<input type="hidden" name="anio" value={data.anio} />
-					<input type="hidden" name="tipo" value={data.tipo} />
-					<div class="space-y-1.5">
-						<Label class="text-base" for="buscar">Buscar por nombre o juzgado</Label>
-						<Input class="h-11 w-80 max-w-full text-base" id="buscar" name="buscar" value={data.buscar} maxlength={100} />
-					</div>
-					<Button type="submit" class="h-11 text-base">Buscar</Button>
-					{#if data.buscar}<a href={enlace({ buscar: null })} class="py-2 text-sky-800 underline dark:text-sky-300">Ver todos</a>{/if}
-				</form>
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<form method="GET" class="flex w-full max-w-md gap-2">
+						<input type="hidden" name="anio" value={data.anio} />
+						<input type="hidden" name="tipo" value={data.tipo} />
+						<div class="relative grow">
+							<SearchIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+							<Input
+								class="pl-9"
+								name="buscar"
+								value={data.buscar}
+								maxlength={100}
+								placeholder="Buscar por nombre o juzgado"
+								aria-label="Buscar por nombre o juzgado"
+							/>
+						</div>
+						<Button type="submit" variant="secondary">Buscar</Button>
+					</form>
+					{#if data.puedeEditar}
+						<Button variant="outline" onclick={() => abrirEditor(null)}><PlusIcon class="mr-2 h-4 w-4" />Agregar providencia</Button>
+					{/if}
+				</div>
 
 				{#if data.resumen.length}
-					<p class="text-slate-600 dark:text-slate-300">
-						{data.resumen.length}
-						{data.tipo === 'juez'
-							? data.resumen.length === 1
-								? 'funcionario'
-								: 'funcionarios'
-							: data.resumen.length === 1
-								? 'empleado'
-								: 'empleados'}. Elija uno para ver, modificar o agregar sus providencias.
-					</p>
-					<div class="overflow-x-auto">
-						<table class="w-full text-left">
-							<thead class="border-b">
+					<div class="flex flex-wrap items-center gap-3 text-sm text-slate-500">
+						<span>
+							{data.resumen.length}
+							{data.tipo === 'juez' ? (data.resumen.length === 1 ? 'funcionario' : 'funcionarios') : data.resumen.length === 1 ? 'empleado' : 'empleados'}
+						</span>
+						{#if data.buscar}<a href={enlace({ buscar: null })} class="text-sky-800 underline">Quitar la búsqueda</a>{/if}
+					</div>
+					<div class="overflow-x-auto rounded-md border">
+						<table class="w-full text-left text-sm">
+							<thead class="border-b bg-slate-50 text-slate-600">
 								<tr>
-									<th class="p-2">Nombre</th>
-									<th class="p-2">Juzgado</th>
-									<th class="p-2 text-right">Providencias</th>
-									<th class="p-2 text-right">Cuentan</th>
-									<th class="p-2 text-right">Puntaje</th>
-									<th class="p-2 text-right">Pendientes</th>
+									<th class="px-3 py-2 font-medium">Nombre</th>
+									<th class="hidden px-3 py-2 font-medium md:table-cell">Juzgado</th>
+									<th class="hidden px-3 py-2 text-right font-medium sm:table-cell">Providencias</th>
+									<th class="hidden px-3 py-2 text-right font-medium sm:table-cell">Cuentan</th>
+									<th class="px-3 py-2 text-right font-medium">Puntaje</th>
+									<th class="px-3 py-2 text-right font-medium">Pendientes</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each data.resumen as r (r.clave)}
-									<tr class="border-b">
-										<td class="p-2"><a href={enlace({ funcionario: r.clave })} class="text-sky-800 underline dark:text-sky-300">{r.nombre}</a></td>
-										<td class="p-2 text-sm">{r.juzgados.join('; ')}</td>
-										<td class="p-2 text-right">{r.filas}</td>
-										<td class="p-2 text-right">{r.cuentan}</td>
-										<td class="p-2 text-right">{promedio(r.suma, r.cuentan)}</td>
-										<td class="p-2 text-right">{r.pendientes || ''}</td>
+									<tr class="cursor-pointer border-b last:border-0 hover:bg-slate-50" onclick={() => goto(enlace({ funcionario: r.clave }))}>
+										<td class="px-3 py-2">
+											<a href={enlace({ funcionario: r.clave })} class="font-medium text-slate-900 hover:underline">{r.nombre}</a>
+											{#each r.juzgados as j}<div class="text-slate-500 md:hidden">{j}</div>{/each}
+										</td>
+										<td class="hidden px-3 py-2 text-slate-600 md:table-cell">
+											{#each r.juzgados as j}<div>{j}</div>{/each}
+										</td>
+										<td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{r.filas}</td>
+										<td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{r.cuentan}</td>
+										<td class="px-3 py-2 text-right font-semibold tabular-nums">{promedio(r.suma, r.cuentan)}</td>
+										<td class="px-3 py-2 text-right">
+											{#if r.pendientes}
+												<span class="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{r.pendientes}</span>
+											{/if}
+										</td>
 									</tr>
 								{/each}
 							</tbody>
 						</table>
 					</div>
 				{:else if data.total}
-					<p class="text-slate-600 dark:text-slate-300">Nadie coincide con la búsqueda.</p>
+					<p class="text-slate-600">Nadie coincide con la búsqueda.</p>
 				{:else}
-					<p class="text-slate-600 dark:text-slate-300">
-						Todavía no hay control de calidad de {data.anio}. Cargue el Excel abajo o agregue las providencias una por una.
-					</p>
-				{/if}
-
-				{#if data.puedeEditar}
-					<details class="rounded-md border p-4" open={form != null && 'errorFila' in form && !form.id}>
-						<summary class="cursor-pointer text-lg font-semibold">Agregar una providencia de otra persona</summary>
-						<div class="mt-3">{@render formularioFila(null, 'nueva')}</div>
-					</details>
-				{/if}
-			</section>
-		{/if}
-
-		{#if data.puedeEditar}
-			<section class="space-y-3 border-t pt-6">
-				<h3 class="text-xl font-semibold">Cargar el Excel del control de calidad</h3>
-				<p class="text-slate-600 dark:text-slate-300">
-					Para pasar al sistema el Excel que se venía llevando. Se leen la hoja de jueces, las hojas aparte con providencias de otros juzgados y
-					la de empleados. Lo que haya en el sistema de ese año se cambia por lo del archivo.
-				</p>
-				<form method="POST" action="?/importar" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3" use:enhance={conEspera}>
-					<div class="space-y-1.5">
-						<Label class="text-base" for="anio-importar">Año</Label>
-						<Input class="h-11 w-28 text-base" id="anio-importar" name="anio" type="number" min="2000" max="2100" required value={data.anio} />
+					<div class="rounded-md border border-dashed p-8 text-center text-slate-600">
+						Todavía no hay control de calidad de {data.anio}.
+						{#if data.puedeEditar}Cárguelo desde el Excel o agregue las providencias una por una.{/if}
 					</div>
-					<div class="space-y-1.5">
-						<Label class="text-base" for="archivo">Archivo</Label>
-						<input id="archivo" type="file" name="archivo" accept=".xlsx,.xls" required class="block max-w-full text-base" />
-					</div>
-					{#if form && 'pedirReemplazo' in form && form.pedirReemplazo}
-						<label class="flex items-center gap-2 py-2">
-							<input type="checkbox" name="reemplazar" value="si" class="size-5" />
-							Reemplazar lo que hay de ese año
-						</label>
-					{/if}
-					<Button type="submit" class="h-11 text-base" disabled={enviando}>{enviando ? 'Cargando...' : 'Cargar el archivo'}</Button>
-				</form>
-				{#if form && 'errorImportar' in form && form.errorImportar}
-					<p class="font-medium text-red-700 dark:text-red-300" role="alert">{form.errorImportar}</p>
 				{/if}
 			</section>
 		{/if}
@@ -398,3 +345,170 @@
 		{#each data.juzgadosDigitados as n}<option value={n}></option>{/each}
 	</datalist>
 </PageLayout>
+
+{#if data.puedeEditar}
+	<Dialog.Root bind:open={editorAbierto}>
+		<Dialog.Content class="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+			<Dialog.Header>
+				<Dialog.Title>{editando ? 'Modificar providencia' : 'Agregar providencia'}</Dialog.Title>
+				<Dialog.Description>
+					{editando ? editando.funcionario : `Control de calidad de ${data.anio}`}
+				</Dialog.Description>
+			</Dialog.Header>
+
+			{#key editando?.id ?? 'nueva'}
+				<form method="POST" action="?/guardar" class="space-y-5" use:enhance={alEnviar(() => (editorAbierto = false))}>
+					<input type="hidden" name="periodo" value={data.anio} />
+					<input type="hidden" name="tipo" value={data.tipo} />
+					{#if editando}<input type="hidden" name="id" value={editando.id} />{/if}
+					<input type="hidden" name="numero" value={editando?.numero ?? ''} />
+					<input type="hidden" name="fechaTexto" value={editando?.fechaTexto ?? ''} />
+
+					<fieldset disabled={enviando} class="space-y-5">
+						<div class="grid gap-4 sm:grid-cols-2">
+							<div class="space-y-1.5">
+								<Label class={etiqueta} for="ed-funcionario">Funcionario</Label>
+								<Input
+									id="ed-funcionario"
+									name="funcionario"
+									required
+									maxlength={200}
+									list="lista-funcionarios"
+									value={editando?.funcionario ?? data.nombreElegido ?? ''}
+								/>
+							</div>
+							<div class="space-y-1.5">
+								<Label class={etiqueta} for="ed-juzgado">Juzgado</Label>
+								<Input
+									id="ed-juzgado"
+									name="juzgado"
+									required
+									maxlength={300}
+									list="lista-juzgados"
+									value={editando?.juzgado ?? data.detalle?.at(-1)?.juzgado ?? ''}
+								/>
+							</div>
+							<div class="space-y-1.5">
+								<Label class={etiqueta} for="ed-fecha">Fecha de la providencia</Label>
+								<Input id="ed-fecha" name="fechaProvidencia" type="date" value={editando?.fechaProvidencia ?? ''} />
+								{#if editando?.fechaTexto}<p class="text-xs text-slate-500">En el Excel venía así: {editando.fechaTexto}</p>{/if}
+							</div>
+							<div class="space-y-1.5">
+								<Label class={etiqueta} for="ed-puntaje">Puntaje</Label>
+								<Input
+									id="ed-puntaje"
+									name="puntaje"
+									inputmode="decimal"
+									maxlength={60}
+									value={editando ? puntajeDe(editando) : ''}
+									placeholder="De 0 a {data.maximo}"
+								/>
+								<p class="text-xs text-slate-500">Déjelo vacío mientras no llegue el formulario.</p>
+							</div>
+						</div>
+
+						{#each grupos as g}
+							<div class="space-y-3 border-t pt-4">
+								<h3 class="text-sm font-semibold text-slate-700">{g.titulo}</h3>
+								<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+									{#each g.campos as [campo, texto, maximo]}
+										<div class="space-y-1.5">
+											<Label class={etiqueta} for="ed-{campo}">{texto}</Label>
+											<Input id="ed-{campo}" name={campo} maxlength={maximo} value={editando?.[campo] ?? ''} />
+											{#if campo === 'oficio'}<p class="text-xs text-slate-500">Termina en OK cuando llega la corrección.</p>{/if}
+										</div>
+									{/each}
+									{#if g.titulo === 'Seguimiento'}
+										{#each camposSiNo as [campo, texto]}
+											<div class="space-y-1.5">
+												<Label class={etiqueta} for="ed-{campo}">{texto}</Label>
+												<select id="ed-{campo}" name={campo} class={caja} value={editando?.[campo] ?? ''}>
+													{#each opciones(editando?.[campo]) as o}<option value={o}>{o || 'Sin dato'}</option>{/each}
+												</select>
+											</div>
+										{/each}
+									{/if}
+								</div>
+							</div>
+						{/each}
+
+						<div class="space-y-1.5 border-t pt-4">
+							<Label class={etiqueta} for="ed-observacion">Observación</Label>
+							<Textarea id="ed-observacion" name="observacion" maxlength={2000} rows={2} value={editando?.observacion ?? ''} />
+						</div>
+					</fieldset>
+
+					{#if errorEditor}<p class="text-sm font-medium text-red-700" role="alert">{errorEditor}</p>{/if}
+
+					<div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+						<div>
+							{#if editando && !confirmarBorrado}
+								<Button type="button" variant="ghost" class="text-rose-700 hover:text-rose-800" onclick={() => (confirmarBorrado = true)}
+									>Borrar providencia</Button
+								>
+							{/if}
+						</div>
+						<div class="flex gap-2">
+							<Button type="button" variant="outline" onclick={() => (editorAbierto = false)}>Cancelar</Button>
+							<Button type="submit" disabled={enviando}>{editando ? 'Guardar cambios' : 'Agregar'}</Button>
+						</div>
+					</div>
+				</form>
+
+				{#if editando && confirmarBorrado}
+					<form
+						method="POST"
+						action="?/borrar"
+						class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-200 bg-rose-50 p-3"
+						use:enhance={alEnviar(() => (editorAbierto = false))}
+					>
+						<input type="hidden" name="id" value={editando.id} />
+						<span class="text-sm text-rose-900">¿Borrar esta providencia? No se puede deshacer.</span>
+						<div class="flex gap-2">
+							<Button type="button" variant="outline" onclick={() => (confirmarBorrado = false)}>No</Button>
+							<Button type="submit" variant="destructive" disabled={enviando}>Sí, borrar</Button>
+						</div>
+					</form>
+				{/if}
+			{/key}
+		</Dialog.Content>
+	</Dialog.Root>
+
+	<Dialog.Root bind:open={cargaAbierta}>
+		<Dialog.Content class="sm:max-w-lg">
+			<Dialog.Header>
+				<Dialog.Title>Cargar el Excel del control de calidad</Dialog.Title>
+				<Dialog.Description>
+					Se leen la hoja de jueces, las hojas de otros juzgados y la de empleados. Si el año ya está en el sistema, lo del archivo lo reemplaza.
+				</Dialog.Description>
+			</Dialog.Header>
+			<form
+				method="POST"
+				action="?/importar"
+				enctype="multipart/form-data"
+				class="space-y-4"
+				use:enhance={alEnviar(() => (cargaAbierta = false))}
+			>
+				<div class="grid items-center gap-3 sm:grid-cols-[6rem_1fr]">
+					<Label class={etiqueta} for="anio-importar">Año</Label>
+					<Input class="w-28" id="anio-importar" name="anio" type="number" min="2000" max="2100" required value={data.anio} />
+					<Label class={etiqueta} for="archivo">Archivo</Label>
+					<input id="archivo" type="file" name="archivo" accept=".xlsx,.xls" required class="block max-w-full text-sm" />
+				</div>
+				{#if form && 'pedirReemplazo' in form && form.pedirReemplazo}
+					<label class="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+						<input type="checkbox" name="reemplazar" value="si" class="mt-0.5 size-4" />
+						<span>Reemplazar lo que hay de ese año. Lo digitado en el sistema de ese año se pierde.</span>
+					</label>
+				{/if}
+				{#if form && 'errorImportar' in form && form.errorImportar}
+					<p class="text-sm font-medium text-red-700" role="alert">{form.errorImportar}</p>
+				{/if}
+				<Dialog.Footer>
+					<Button type="button" variant="outline" onclick={() => (cargaAbierta = false)}>Cancelar</Button>
+					<Button type="submit" disabled={enviando}>{enviando ? 'Cargando...' : 'Cargar'}</Button>
+				</Dialog.Footer>
+			</form>
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}
