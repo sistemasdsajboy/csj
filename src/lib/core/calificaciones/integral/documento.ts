@@ -248,31 +248,66 @@ export const predeterminadasDe = (e: Pick<EntradaDocumento, 'integral' | 'funcio
 export type DescuentosDelJuzgado = { juzgado: string; descuentos: DescuentoNovedad[] };
 
 /**
- * Las novedades con días descontados de cada juzgado donde trabajó el
- * funcionario en el periodo, una por una, con la descripción que arma el
- * sistema ("incapacidad (del ... al ...)"). Cada novedad pertenece a un solo
- * juzgado. La descripción se puede modificar; el número de días no.
+ * Con varios juzgados en el despacho 1, cada juzgado deja por fuera de sus días laborados las
+ * novedades que caen en el tiempo en otro juzgado o sin estadística, y suma las ausencias sin
+ * estadística, que explican parte de los días laborables (ver dias-fuera.ts). En otro caso, sus
+ * novedades tal como vienen.
  */
-export const descuentosPorJuzgado = (e: Pick<EntradaDocumento, 'eficiencia'>): DescuentosDelJuzgado[] =>
-	e.eficiencia.despachos.map((d) => ({ juzgado: d.nombre, descuentos: d.descuentosDetalle ?? [] }));
-
-/** Todas las novedades con días descontados, de todos los juzgados. */
-export const descuentosPredeterminados = (e: Pick<EntradaDocumento, 'eficiencia'>): DescuentoNovedad[] =>
-	descuentosPorJuzgado(e).flatMap((g) => g.descuentos);
+const novedadesDelJuzgado = (d: DespachoEficiencia, varios: boolean) => {
+	const fuera = new Set(varios ? (d.fueraDelTramo ?? []) : []);
+	return {
+		laborados: (d.descuentosDetalle ?? []).filter((n) => !fuera.has(n.novedadId)),
+		ausencias: varios ? (d.ausenciasDetalle ?? []) : [],
+	};
+};
 
 /**
- * Los despachos de eficiencia con las descripciones de los descuentos
- * modificadas a mano, si las hay. Cada juzgado arma su frase con sus novedades.
+ * Las novedades con días descontados de cada juzgado donde trabajó el
+ * funcionario en el periodo, una por una, con la descripción que arma el
+ * sistema ("incapacidad (del ... al ...)"). La descripción se puede modificar;
+ * el número de días no. Una ausencia que explica días de dos juzgados se
+ * muestra una sola vez, en el primero, y su descripción sirve para los dos.
  */
-function despachosConDescuentos(e: Pick<EntradaDocumento, 'eficiencia' | 'integral'>): DespachoEficiencia[] {
-	const editados = e.integral?.descuentosEditados ?? [];
-	if (!editados.length) return e.eficiencia.despachos;
-	const propia = (novedadId: string) => parrafosLibres(editados.find((x) => x.novedadId === novedadId)?.texto).join(' ');
+export const descuentosPorJuzgado = (e: Pick<EntradaDocumento, 'eficiencia' | 'redaccion'>): DescuentosDelJuzgado[] => {
+	const varios = conVariosJuzgados(e);
+	const vistas = new Set<string>();
 	return e.eficiencia.despachos.map((d) => {
-		const detalle = d.descuentosDetalle ?? [];
-		if (!detalle.some((n) => propia(n.novedadId))) return d;
-		const items = detalle.map((n) => ({ dias: n.dias, descripcion: propia(n.novedadId) || n.descripcion }));
-		return { ...d, descuentos: fraseDeDescuentos(items) };
+		const { laborados, ausencias } = novedadesDelJuzgado(d, varios);
+		const descuentos = [...ausencias, ...laborados].filter((n) => {
+			if (vistas.has(n.novedadId)) return false;
+			vistas.add(n.novedadId);
+			return true;
+		});
+		return { juzgado: d.nombre, descuentos };
+	});
+};
+
+/** Todas las novedades que pueden ir en la motivación, de todos los juzgados, sin repetir. */
+export const descuentosPredeterminados = (e: Pick<EntradaDocumento, 'eficiencia'>): DescuentoNovedad[] => {
+	const vistas = new Set<string>();
+	return e.eficiencia.despachos
+		.flatMap((d) => [...(d.descuentosDetalle ?? []), ...(d.ausenciasDetalle ?? [])])
+		.filter((n) => {
+			if (vistas.has(n.novedadId)) return false;
+			vistas.add(n.novedadId);
+			return true;
+		});
+};
+
+/**
+ * Los despachos de eficiencia con la frase de los días descontados armada con
+ * las descripciones modificadas a mano, si las hay. Cada juzgado arma su frase con sus novedades.
+ */
+function despachosConDescuentos(e: Pick<EntradaDocumento, 'eficiencia' | 'integral' | 'redaccion'>): DespachoEficiencia[] {
+	const varios = conVariosJuzgados(e);
+	const editados = e.integral?.descuentosEditados ?? [];
+	if (!editados.length && !varios) return e.eficiencia.despachos;
+	const propia = (novedadId: string) => parrafosLibres(editados.find((x) => x.novedadId === novedadId)?.texto).join(' ');
+	const frase = (items: DescuentoNovedad[]) =>
+		fraseDeDescuentos(items.map((n) => ({ dias: n.dias, descripcion: propia(n.novedadId) || n.descripcion })));
+	return e.eficiencia.despachos.map((d) => {
+		const { laborados, ausencias } = novedadesDelJuzgado(d, varios);
+		return { ...d, descuentos: frase(laborados), ausencias: frase(ausencias) };
 	});
 }
 

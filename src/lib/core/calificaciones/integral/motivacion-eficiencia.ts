@@ -81,6 +81,18 @@ export type DespachoEficiencia = {
 	descuentos: string | null;
 	/** Las novedades que componen `descuentos`, una por una (para modificar su descripción). */
 	descuentosDetalle?: DescuentoNovedad[];
+	/**
+	 * Solo con varios juzgados. Novedades de `descuentosDetalle` que no van en los días laborados de
+	 * este juzgado: las que caen en el tiempo en otro juzgado o donde no hay estadística.
+	 */
+	fueraDelTramo?: string[];
+	/**
+	 * Solo con varios juzgados. Ausencias en días sin estadística del funcionario en ningún juzgado
+	 * (una incapacidad antes de su primer registro): explican parte de los días laborables descontados.
+	 */
+	ausenciasDetalle?: DescuentoNovedad[];
+	/** La frase de `ausenciasDetalle`, con las descripciones modificadas a mano. */
+	ausencias?: string | null;
 	cargaEfectivaTotal: number;
 	egresoEfectivoTotal: number;
 	capacidad: number | null;

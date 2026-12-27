@@ -6,6 +6,7 @@ import { CATEGORIAS_TUTELAS, esCategoria } from '../categorias';
 import { esDespachoDeGarantias } from '../generar-calificacion';
 import { fraseDeDescuentos, type DescuentoNovedad, type DespachoEficiencia, type SubfactorEficiencia } from './motivacion-eficiencia';
 import { conTildes, fechaCorta } from './redaccion';
+import { ausenciasSinEstadistica, novedadesFueraDelTramo, tramosDelFuncionario } from './dias-fuera';
 
 /**
  * Reúne desde la base lo que el formato de calificación integral toma del
@@ -46,8 +47,11 @@ export const descuentosDeNovedades = (novedades: NovedadDescuento[]): DescuentoN
 		.map((n) => ({
 			novedadId: n.id ?? '',
 			dias: diasDeLaMotivacion(n),
-			descripcion: `${TIPOS_NOVEDAD[n.type] ?? n.type} (${fechasDeNovedad(n.from, n.to)})`,
+			descripcion: descripcionDeNovedad(n),
 		}));
+
+const descripcionDeNovedad = (n: Pick<NovedadDescuento, 'type' | 'from' | 'to'>) =>
+	`${TIPOS_NOVEDAD[n.type] ?? n.type} (${fechasDeNovedad(n.from, n.to)})`;
 
 /** "el 19/09/2025" si es un solo día; si no, "del 01/07/2025 al 21/07/2025". */
 const fechasDeNovedad = (desde: Date, hasta: Date) =>
@@ -141,12 +145,25 @@ export async function datosEficiencia(calificacionId: string) {
 					despacho: { include: { tipoDespacho: { include: { capacidadesMaximas: true } } } },
 					subfactores: true,
 					registroAudiencias: true,
+					registrosConsolidados: true,
 				},
 			},
 		},
 	});
 	const unico = cp.calificaciones.length === 1;
 	const despachos: DespachoEficiencia[] = [];
+	// Con varios juzgados: los tramos del funcionario en cada uno y todas sus novedades del periodo,
+	// para separar los días en otro despacho de las ausencias sin estadística (ver dias-fuera.ts).
+	const tramos = unico ? [] : tramosDelFuncionario(cp.calificaciones.flatMap((c) => c.registrosConsolidados), cp.funcionarioId);
+	const todasLasNovedades = unico
+		? []
+		: await db.novedadFuncionario.findMany({
+				where: {
+					funcionarioId: cp.funcionarioId,
+					from: { lte: new Date(Date.UTC(cp.periodo, 11, 31)) },
+					to: { gte: new Date(Date.UTC(cp.periodo, 0, 1)) },
+				},
+			});
 
 	for (const cd of cp.calificaciones) {
 		const delDespacho = await db.registroCalificacion.findMany({
@@ -178,6 +195,12 @@ export async function datosEficiencia(calificacionId: string) {
 		});
 		const fechas = propias.map((r) => r.desde.getTime());
 		const finales = propias.map((r) => r.hasta.getTime());
+		const rango = conservados.length
+			? {
+					desde: new Date(Math.min(...conservados.map((r) => r.desde.getTime()))),
+					hasta: new Date(Math.max(...conservados.map((r) => r.hasta.getTime()))),
+				}
+			: null;
 		const a = cd.registroAudiencias;
 		despachos.push({
 			despachoId: cd.despachoId,
@@ -192,6 +215,18 @@ export async function datosEficiencia(calificacionId: string) {
 			diasLaborados: cd.diasLaborados,
 			descuentos: fraseDescuentos(novedades),
 			descuentosDetalle: descuentosDeNovedades(novedades),
+			...(unico
+				? {}
+				: {
+						fueraDelTramo: novedadesFueraDelTramo(cd.despachoId, todasLasNovedades, tramos),
+						ausenciasDetalle: rango
+							? ausenciasSinEstadistica(rango, todasLasNovedades, tramos).map((n) => ({
+									novedadId: n.id,
+									dias: n.days,
+									descripcion: descripcionDeNovedad(n),
+								}))
+							: [],
+					}),
 			cargaEfectivaTotal: cd.cargaEfectivaTotal,
 			egresoEfectivoTotal: cd.egresoEfectivoTotal,
 			capacidad: cd.despacho.tipoDespacho?.capacidadesMaximas.find((c) => c.periodo === cp.periodo)?.cantidad ?? null,
